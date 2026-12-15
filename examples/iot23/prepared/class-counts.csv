@@ -1,0 +1,4 @@
+split,Benign,Malicious,total
+train,8,8,16
+validation,2,2,4
+test,2,2,4

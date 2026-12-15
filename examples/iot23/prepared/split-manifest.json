@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "seed": 42,
+  "capture_weights": {
+    "train": 3,
+    "validation": 1,
+    "test": 1
+  },
+  "captures": {
+    "sample-01": {
+      "capture_id": "sample-01",
+      "source": "sample-01/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 1,
+        "invalid_labels": 0,
+        "other_rejections": {}
+      }
+    },
+    "sample-02": {
+      "capture_id": "sample-02",
+      "source": "sample-02/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 0,
+        "invalid_labels": 1,
+        "other_rejections": {}
+      }
+    },
+    "sample-03": {
+      "capture_id": "sample-03",
+      "source": "sample-03/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 1,
+        "invalid_labels": 0,
+        "other_rejections": {}
+      }
+    },
+    "sample-04": {
+      "capture_id": "sample-04",
+      "source": "sample-04/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 0,
+        "invalid_labels": 0,
+        "other_rejections": {}
+      }
+    },
+    "sample-05": {
+      "capture_id": "sample-05",
+      "source": "sample-05/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 0,
+        "invalid_labels": 0,
+        "other_rejections": {}
+      }
+    },
+    "sample-06": {
+      "capture_id": "sample-06",
+      "source": "sample-06/bro/conn.log.labeled",
+      "report": {
+        "accepted_by_class": {
+          "0": 2,
+          "1": 2
+        },
+        "missing_labels": 0,
+        "invalid_labels": 0,
+        "other_rejections": {}
+      }
+    }
+  },
+  "splits": {
+    "train": {
+      "capture_ids": [
+        "sample-02",
+        "sample-03",
+        "sample-04",
+        "sample-06"
+      ],
+      "file": "train.jsonl",
+      "counts_before_sampling": {
+        "0": 8,
+        "1": 8
+      },
+      "counts": {
+        "0": 8,
+        "1": 8
+      }
+    },
+    "validation": {
+      "capture_ids": [
+        "sample-01"
+      ],
+      "file": "validation.jsonl",
+      "counts_before_sampling": {
+        "0": 2,
+        "1": 2
+      },
+      "counts": {
+        "0": 2,
+        "1": 2
+      }
+    },
+    "test": {
+      "capture_ids": [
+        "sample-05"
+      ],
+      "file": "test.jsonl",
+      "counts_before_sampling": {
+        "0": 2,
+        "1": 2
+      },
+      "counts": {
+        "0": 2,
+        "1": 2
+      }
+    }
+  },
+  "train_sampling": {
+    "method": "none",
+    "max_per_class": null,
+    "seed": null
+  }
+}

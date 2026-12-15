@@ -1,0 +1,32 @@
+{
+  "connection_rate_match": {
+    "rows": [[0, 443, "SF"], [1, 443, "SF"], [2, 443, "SF"]],
+    "matches": [["HIGH_CONNECTION_RATE", 3, 3]],
+    "score": 0.3333333333333333
+  },
+  "connection_rate_no_match": {
+    "rows": [[0, 443, "SF"], [1, 443, "SF"]],
+    "matches": [],
+    "score": 0
+  },
+  "distinct_ports_match": {
+    "rows": [[0, 80, "SF"], [1, 443, "SF"], [2, 8080, "SF"]],
+    "matches": [["HIGH_CONNECTION_RATE", 3, 3], ["DISTINCT_DESTINATION_PORTS", 3, 3]],
+    "score": 0.6666666666666666
+  },
+  "distinct_ports_no_match": {
+    "rows": [[0, 80, "SF"], [1, 443, "SF"], [2, 443, "SF"]],
+    "matches": [["HIGH_CONNECTION_RATE", 3, 3]],
+    "score": 0.3333333333333333
+  },
+  "failure_rate_match": {
+    "rows": [[0, 443, "S0"], [1, 443, "REJ"]],
+    "matches": [["HIGH_FAILURE_RATE", 1, 0.75]],
+    "score": 0.3333333333333333
+  },
+  "failure_rate_no_match": {
+    "rows": [[0, 443, "S0"], [1, 443, null]],
+    "matches": [],
+    "score": 0
+  }
+}

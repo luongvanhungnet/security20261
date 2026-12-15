@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "format": "jsonl",
+  "feature_columns": [
+    {
+      "name": "proto",
+      "type": "string",
+      "nullable": false
+    },
+    {
+      "name": "service",
+      "type": "string",
+      "nullable": true
+    },
+    {
+      "name": "resp_p",
+      "type": "integer",
+      "nullable": false
+    },
+    {
+      "name": "duration",
+      "type": "number",
+      "nullable": true
+    },
+    {
+      "name": "orig_bytes",
+      "type": "integer",
+      "nullable": true
+    },
+    {
+      "name": "resp_bytes",
+      "type": "integer",
+      "nullable": true
+    },
+    {
+      "name": "orig_pkts",
+      "type": "integer",
+      "nullable": true
+    },
+    {
+      "name": "resp_pkts",
+      "type": "integer",
+      "nullable": true
+    },
+    {
+      "name": "conn_state",
+      "type": "string",
+      "nullable": true
+    }
+  ],
+  "metadata_columns": {
+    "capture_id": "string",
+    "uid": "string",
+    "ts": "number",
+    "orig_h": "string",
+    "orig_p": "integer",
+    "resp_h": "string"
+  },
+  "target": {
+    "name": "label",
+    "type": "integer",
+    "mapping": {
+      "Benign": 0,
+      "Malicious": 1
+    }
+  }
+}

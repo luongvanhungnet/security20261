@@ -1,0 +1,14 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	conn
+#open	2020-01-01-00-00-00
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	service	duration	orig_bytes	resp_bytes	conn_state	local_orig	local_resp	missed_bytes	history	orig_pkts	orig_ip_bytes	resp_pkts	resp_ip_bytes	tunnel_parents   label   detailed-label
+#types	time	string	addr	port	addr	port	enum	string	interval	count	count	string	bool	bool	count	string	count	count	count	count	set[string]   string   string
+1577836801.000000	CSample010	192.0.2.1	49000	198.51.100.10	53	udp	dns	0.01	30	60	SF	-	-	0	-	1	40	1	40	-   Benign   -
+1577836801.000001	CSample011	192.0.2.1	49001	198.51.100.10	443	tcp	ssl	0.2	300	500	SF	-	-	0	-	1	40	1	40	-   Benign   -
+1577836801.000002	CSample012	192.0.2.1	49002	198.51.100.10	8080	tcp	-	-	-	-	S0	-	-	0	-	1	40	0	0	-   Malicious   Synthetic
+1577836801.000003	CSample013	192.0.2.1	49003	198.51.100.10	8443	tcp	-	0.05	6	0	REJ	-	-	0	-	1	40	0	0	-   Malicious   Synthetic
+1577836801.000004	CSample014	192.0.2.1	49004	198.51.100.10	80	tcp	-	-	-	-	S0	-	-	0	-	1	40	0	0	-   -   -
+#close	2020-01-01-00-00-10

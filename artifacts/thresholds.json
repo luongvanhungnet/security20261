@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "comparison": ">=",
+  "thresholds": {
+    "rule_only": 1.0000000000000002,
+    "ml_only": 0.999880110480675,
+    "hybrid": 0.4999400552403375
+  },
+  "validation_file": "validation.jsonl",
+  "selection_criteria": [
+    "higher macro_f1",
+    "lower fpr",
+    "higher malicious_recall",
+    "higher threshold"
+  ],
+  "validation_metrics": {
+    "rule_only": {
+      "macro_f1": 0.3333333333333333,
+      "malicious_precision": 0.0,
+      "malicious_recall": 0.0,
+      "fpr": 0.0,
+      "tn": 2,
+      "fp": 0,
+      "fn": 2,
+      "tp": 0
+    },
+    "ml_only": {
+      "macro_f1": 1.0,
+      "malicious_precision": 1.0,
+      "malicious_recall": 1.0,
+      "fpr": 0.0,
+      "tn": 2,
+      "fp": 0,
+      "fn": 0,
+      "tp": 2
+    },
+    "hybrid": {
+      "macro_f1": 1.0,
+      "malicious_precision": 1.0,
+      "malicious_recall": 1.0,
+      "fpr": 0.0,
+      "tn": 2,
+      "fp": 0,
+      "fn": 0,
+      "tp": 2
+    }
+  }
+}

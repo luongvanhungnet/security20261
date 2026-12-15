@@ -1,0 +1,8 @@
+{
+  "window_seconds": 60,
+  "connection_count_threshold": 100,
+  "distinct_port_threshold": 20,
+  "failure_rate_threshold": 0.6,
+  "failure_states": ["S0", "REJ", "RSTOS0", "RSTRH", "SH", "SHR"],
+  "min_samples": 10
+}

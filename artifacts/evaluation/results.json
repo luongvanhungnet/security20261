@@ -1,0 +1,66 @@
+{
+  "test_file": "examples/iot23/prepared/test.jsonl",
+  "model_artifact": "artifacts/models/selected.joblib",
+  "model_id": "hgb",
+  "rule_config": "configs/rules.json",
+  "thresholds_file": "artifacts/thresholds.json",
+  "thresholds": {
+    "rule_only": 1.0000000000000002,
+    "ml_only": 0.999880110480675,
+    "hybrid": 0.4999400552403375
+  },
+  "test": {
+    "input_rows": 4,
+    "scored_connections": 4,
+    "evaluated_rows": 4,
+    "excluded_rows": 0,
+    "exclusion_reasons": {},
+    "class_counts": {
+      "Benign": 2,
+      "Malicious": 2
+    },
+    "metrics": {
+      "rule_only": {
+        "macro_f1": 0.3333333333333333,
+        "malicious_precision": 0.0,
+        "malicious_recall": 0.0,
+        "fpr": 0.0,
+        "tn": 2,
+        "fp": 0,
+        "fn": 2,
+        "tp": 0
+      },
+      "ml_only": {
+        "macro_f1": 1.0,
+        "malicious_precision": 1.0,
+        "malicious_recall": 1.0,
+        "fpr": 0.0,
+        "tn": 2,
+        "fp": 0,
+        "fn": 0,
+        "tp": 2
+      },
+      "hybrid": {
+        "macro_f1": 1.0,
+        "malicious_precision": 1.0,
+        "malicious_recall": 1.0,
+        "fpr": 0.0,
+        "tn": 2,
+        "fp": 0,
+        "fn": 0,
+        "tp": 2
+      }
+    }
+  },
+  "pcap_timing": {
+    "pcap": "examples/pcap/day01-tcp-dns.pcap",
+    "elapsed_seconds": 0.014924010029062629,
+    "log_source": "sample",
+    "normalization": {
+      "accepted": 2,
+      "rejected": 0,
+      "reasons": {}
+    },
+    "alerts": 1
+  }
+}
