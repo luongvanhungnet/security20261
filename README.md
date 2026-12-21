@@ -1,5 +1,11 @@
 # SentinelNet
 
+> **Bài Tập lớn · Nhập môn an toàn thông tin**
+>
+> **Nhóm 30** · **GVHD: Nguyễn Linh Giang**
+>
+> **Đề tài 13:** Tìm hiểu về hệ thống phát hiện xâm nhập dựa trên Zeek
+
 SentinelNet là demo IDS ngoại tuyến. Dự án đọc PCAP qua Zeek, chấm điểm từng kết nối bằng luật và mô hình nhị phân, rồi hiển thị cảnh báo kèm bằng chứng trên Streamlit.
 
 ## Mục lục
