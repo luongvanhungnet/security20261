@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelNet · Demo lớp học</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; color: #e5eef1; background: #101a23; }
+    body { max-width: 1100px; margin: auto; padding: 2rem clamp(1rem, 5vw, 4rem); }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #344850; padding-bottom: 1rem; }
+    nav { display: flex; gap: 1.3rem; }
+    a { color: #9fe8d5; }
+    h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: .25rem; line-height: 1.1; }
+    p { color: #b6cad0; }
+    form, article { padding: 1.3rem; margin-top: 1.5rem; border: 1px solid #344850; border-radius: .8rem; background: #182832; }
+    form { max-width: 32rem; }
+    label { display: block; margin-bottom: 1rem; }
+    input, select, button { font: inherit; border-radius: .4rem; padding: .6rem .8rem; }
+    input, select { box-sizing: border-box; display: block; width: 100%; margin-top: .3rem; border: 1px solid #607682; background: #101a23; }
+    button { cursor: pointer; border: 0; background: #9fe8d5; color: #102620; font-weight: 700; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .table-wrap { overflow: auto; max-height: 55vh; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .65rem .8rem; border-bottom: 1px solid #344850; white-space: nowrap; }
+    th { position: sticky; top: 0; background: #182832; }
+    td button { padding: .23rem .5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>SentinelNet</strong>
+    <nav aria-label="Điều hướng"><a href="/">Khán giả</a><a href="/live">Trình chiếu</a></nav>
+  </header>
+  <main>
+    <section id="audience" hidden>
+      <h1>Demo lớp học</h1>
+      <p>Chọn kịch bản để tạo bản ghi Zeek mô phỏng và phân tích bằng SentinelNet.</p>
+      <form id="form">
+        <label>Tên hiển thị<input name="name" maxlength="60" required></label>
+        <label>Kịch bản<select name="scenario" required></select></label>
+        <button disabled>Chạy mô phỏng</button>
+      </form>
+      <p id="feedback" role="status"></p>
+    </section>
+    <section id="live" hidden>
+      <h1>Kết quả phân tích</h1>
+      <p id="live-status" role="status">Đang tải…</p>
+      <article class="table-wrap">
+        <table>
+          <thead><tr><th>Thời gian</th><th>Người tham gia</th><th>Kịch bản mô phỏng</th><th>Kết nối</th><th>Cảnh báo</th><th>Điểm hybrid cao nhất</th><th>Chi tiết</th></tr></thead>
+          <tbody id="runs"></tbody>
+        </table>
+      </article>
+    </section>
+    <article id="details" hidden>
+      <h2 id="detail-title"></h2>
+      <p id="threshold"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>UID</th><th>Nguồn</th><th>Đích</th><th>Giây</th><th>Trạng thái</th><th>Điểm luật</th><th>Xác suất ML</th><th>Hybrid</th><th>Kết luận</th><th>Luật khớp</th></tr></thead>
+          <tbody id="connections"></tbody>
+        </table>
+      </div>
+    </article>
+  </main>
+  <script>
+    const select = id => document.getElementById(id);
+    const displayScore = value => value.toFixed(3);
+    async function request(path, options) {
+      const response = await fetch(path, options);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      return result;
+    }
+    function cells(values) {
+      const row = document.createElement('tr');
+      for (const value of values) row.insertCell().textContent = value;
+      return row;
+    }
+    async function showDetails(id) {
+      const { summary, rows } = await request('/api/runs/' + id);
+      select('detail-title').textContent = summary.name + ' · ' + summary.scenario;
+      select('threshold').textContent = 'Ngưỡng hybrid: ' + summary.threshold;
+      select('connections').replaceChildren(...rows.map(row => cells([
+        row.uid, row.orig_h + ':' + row.orig_p, row.resp_h + ':' + row.resp_p,
+        row.duration, row.conn_state, displayScore(row.rule_score),
+        displayScore(row.ml_probability), displayScore(row.hybrid_score),
+        row.alert ? 'Malicious' : 'Benign',
+        row.matched_rules.map(rule => rule.rule_id + ' (' + rule.value + ')').join(', ')
+      ])));
+      select('details').hidden = false;
+    }
+    async function audience() {
+      const form = select('form');
+      const button = form.querySelector('button');
+      const scenarios = await request('/api/scenarios');
+      form.elements.scenario.replaceChildren(...Object.entries(scenarios).map(
+        ([key, label]) => new Option(label, key)
+      ));
+      button.disabled = false;
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        button.disabled = true;
+        select('feedback').textContent = 'Đang phân tích…';
+        try {
+          const result = await request('/api/runs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.fromEntries(new FormData(form)))
+          });
+          select('feedback').textContent = result.connections + ' kết nối · ' + result.alerts + ' cảnh báo';
+          await showDetails(result.id);
+        } catch (error) {
+          select('feedback').textContent = 'Lỗi: ' + error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+    let latestRun = null;
+    async function refresh() {
+      try {
+        const runs = await request('/api/runs');
+        select('live-status').textContent = runs.length ? runs.length + ' lượt gần nhất' : 'Đang chờ lượt mô phỏng đầu tiên.';
+        if (runs[0]?.id !== latestRun) {
+          latestRun = runs[0]?.id;
+          select('runs').replaceChildren(...runs.map(run => {
+            const row = cells([new Date(run.time * 1000).toLocaleTimeString('vi-VN'),
+              run.name, run.scenario, run.connections, run.alerts, displayScore(run.peak)]);
+            const button = document.createElement('button');
+            button.textContent = 'Xem';
+            button.addEventListener('click', () => showDetails(run.id).catch(error => {
+              select('live-status').textContent = error.message;
+            }));
+            row.insertCell().append(button);
+            return row;
+          }));
+        }
+      } catch (error) {
+        select('live-status').textContent = 'Lỗi cập nhật: ' + error.message;
+      } finally {
+        setTimeout(refresh, 2000);
+      }
+    }
+    if (location.pathname === '/live') {
+      select('live').hidden = false;
+      refresh();
+    } else {
+      select('audience').hidden = false;
+      audience().catch(error => { select('feedback').textContent = error.message; });
+    }
+  </script>
+</body>
+</html>

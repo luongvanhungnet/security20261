@@ -1,0 +1,9 @@
+{
+  "capture_id": "day01-tcp-dns",
+  "log_source": "zeek",
+  "normalization": {
+    "accepted": 2,
+    "rejected": 0,
+    "reasons": {}
+  }
+}
