@@ -15,7 +15,9 @@
 \usepackage{caption}
 \usepackage{fancyhdr}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usepackage{titlesec}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
@@ -36,7 +38,7 @@
     linkcolor=black,
     citecolor=blue!65!black,
     urlcolor=blue!65!black,
-    pdftitle={Báo cáo Hệ thống Phát hiện Xâm nhập Mạng SentinelNet - Zeek Live và MLP v4}
+    pdftitle={Báo cáo Bài tập lớn Nhập môn An toàn thông tin - Nhóm 30 - SentinelNet}
 }
 
 \urlstyle{same}
@@ -127,7 +129,7 @@
                     Missing image: \detokenize{#2}
                 }%
                 \fbox{%
-                    \parbox[c][2cm][c]{0.75\linewidth}{
+                    \parbox[c][2.6cm][c]{0.78\linewidth}{
                         \centering\small
                         Chưa có tệp hình ảnh\\
                         \texttt{\detokenize{#2}}
@@ -212,14 +214,14 @@ NHẬP MÔN AN TOÀN THÔNG TIN\par}
 \vspace{0.6cm}
 
 {\Large\bfseries
-ĐỀ TÀI\par}
+ĐỀ TÀI 13\par}
 
 \vspace{0.3cm}
 
 {\LARGE\bfseries
-HỆ THỐNG PHÁT HIỆN XÂM NHẬP MẠNG TRỰC TIẾP\\[0.15cm]
-SENTINELNET VỚI ZEEK, MÔ HÌNH MLP V4\\[0.15cm]
-VÀ GIAO DIỆN HTML QUA SSH\par}
+TÌM HIỂU VỀ HỆ THỐNG PHÁT HIỆN XÂM NHẬP\\[0.15cm]
+DỰA TRÊN ZEEK: XÂY DỰNG SENTINELNET TRỰC TIẾP\\[0.15cm]
+VỚI MÔ HÌNH MLP V4 VÀ GIAO DIỆN HTML QUA SSH\par}
 
 \vspace{0.7cm}
 
@@ -230,7 +232,7 @@ GVHD: Nguyễn Linh Giang\par}
 
 {\large\bfseries NHÓM 30\par}
 
-\vspace{0.6cm}
+\vspace{0.55cm}
 
 % --- DANH SÁCH THÀNH VIÊN ---
 
@@ -272,7 +274,7 @@ DANH SÁCH THÀNH VIÊN\par}
 \end{titlepage}
 
 % ==========================================
-% MỤC LỤC
+% MỤC LỤC, DANH MỤC HÌNH VẼ VÀ BẢNG BIỂU
 % ==========================================
 
 \clearpage
@@ -292,6 +294,10 @@ DANH SÁCH THÀNH VIÊN\par}
     \titlespacing*{\chapter}{0pt}{0pt}{10pt}
 
     \tableofcontents
+    \clearpage
+    \listoffigures
+    \clearpage
+    \listoftables
 \endgroup
 
 % ==========================================
@@ -305,55 +311,139 @@ DANH SÁCH THÀNH VIÊN\par}
 % CHƯƠNG 1
 % ==========================================
 
-\chapter{Tổng quan bài toán và kiến trúc hệ thống SentinelNet}
+\chapter{Tổng quan về hệ thống phát hiện xâm nhập mạng và Zeek}
 \label{chap:overview}
 
-\section{Đặt vấn đề và mục tiêu}
+\section{Bối cảnh an toàn mạng và phân loại hệ thống IDS}
 
-\noindent\textbf{Nguồn trọng số AI:}
+\noindent\textbf{Mã nguồn dự án:}
+\ghlink{https://github.com/luongvanhungnet/security20261}{\textcolor{blue}{GitHub -- security20261 (SentinelNet)}}
+\quad|\quad
+\textbf{Nguồn trọng số AI:}
 \ghlink{https://github.com/luongvanhungnet/ML_20261}{\textcolor{blue}{GitHub -- ML\_20261 (MLP v4)}}.
 
-Trong thực tế vận hành máy chủ từ xa, các công cụ phát hiện xâm nhập mạng (Network Intrusion Detection System -- NIDS) ngoại tuyến chỉ đọc tệp PCAP ghi sẵn không phản ánh được trạng thái lưu lượng đang diễn ra. Hơn nữa, nếu bảng điều khiển giám sát chạy trực tiếp trên cùng giao diện mạng đang bị quét mà không được cách ly, chính lưu lượng tải trang web và truy vấn API sẽ tạo nhiễu ngược vào bộ ghi nhật ký mạng.
+Trong hạ tầng công nghệ thông tin hiện đại, máy chủ thường xuyên phải tiếp xúc với các kết nối từ xa thông qua mạng riêng ảo (VPN/Tailscale), giao thức quản trị SSH và các dịch vụ HTTP/API. Các lớp bảo vệ chu vi truyền thống như tường lửa lọc gói (Packet Filter Firewall) chỉ kiểm soát lưu lượng theo địa chỉ IP và số hiệu cổng, nên không đủ khả năng phát hiện các hành vi xâm nhập ẩn trong những cổng hợp lệ như quét cổng chậm, tấn công từ chối dịch vụ mức kết nối (DoS), dò quét lỗ hổng (Reconnaissance/Fuzzers) hay khai thác dịch vụ (Exploits).
 
-Dự án \textbf{SentinelNet} được xây dựng theo một luồng xử lý trực tiếp duy nhất, loại bỏ hoàn toàn các luồng thử nghiệm ngoại tuyến trước đây, nhằm đáp ứng bốn mục tiêu kỹ thuật:
+Hệ thống phát hiện xâm nhập (\textit{Intrusion Detection System} -- IDS) ra đời nhằm giám sát liên tục trạng thái hệ thống hoặc lưu lượng mạng, phân tích dấu hiệu bất thường và phát cảnh báo cho quản trị viên \citep{ScarfoneMell2007NIST}. Xét theo vị trí triển khai và phương pháp phát hiện, IDS được phân loại thành các nhóm chính sau:
+\begin{itemize}
+    \item \textbf{Theo phạm vi giám sát:}
+    \begin{itemize}
+        \item \textit{HIDS (Host-based IDS):} Cài đặt trực tiếp trên từng máy chủ, theo dõi nhật ký hệ điều hành, tiến trình và tính toàn vẹn tệp tin.
+        \item \textit{NIDS (Network-based IDS):} Lắng nghe thụ động lưu lượng gói tin trên giao diện mạng, tái tạo phiên kết nối và phát hiện xâm nhập ở tầng mạng/vận chuyển/ứng dụng mà không cần cài tác tử vào từng dịch vụ.
+    \end{itemize}
+    \item \textbf{Theo cơ chế phân tích:}
+    \begin{itemize}
+        \item \textit{Phát hiện dựa trên chữ ký / luật (Signature / Rule-based):} Đối chiếu lưu lượng với tập mẫu tấn công hoặc ngưỡng hành vi định sẵn (ví dụ số cổng đích khác nhau vượt ngưỡng trong cửa sổ thời gian). Ưu điểm là tốc độ cao và giải thích rõ bằng chứng, nhưng khó phát hiện biến thể tấn công mới.
+        \item \textit{Phát hiện dựa trên bất thường / học máy (Anomaly / ML-based):} Huấn luyện mô hình thống kê hoặc mạng nơ-ron trên dữ liệu lưu lượng mạng để phân loại hành vi bình thường và các lớp tấn công phức tạp.
+        \item \textit{Hệ thống lai (Hybrid IDS):} Kết hợp cả mô hình học máy lẫn tập luật hành vi nhằm tận dụng đồng thời khả năng tổng quát hóa của AI và tính minh bạch của luật \citep{SommerPaxson2010}.
+    \end{itemize}
+\end{itemize}
+
+\section{Tổng quan nền tảng phân tích lưu lượng mạng Zeek}
+
+\textbf{Zeek} (tiền thân là Bro, do Vern Paxson khởi xướng tại Phòng thí nghiệm Quốc gia Lawrence Berkeley) là một nền tảng giám sát an ninh mạng mã nguồn mở hoạt động ở chế độ thụ động \citep{Paxson1999Bro}. Khác với Snort hay Suricata vốn tập trung mạnh vào khớp chuỗi chữ ký từng gói tin, Zeek tập trung vào \emph{phân tích ngữ nghĩa giao thức} và xuất ra hệ thống nhật ký có cấu trúc phong phú.
+
+Kiến trúc lõi của Zeek gồm hai tầng tách biệt:
 \begin{enumerate}
-    \item \textbf{Quét lưu lượng trực tiếp bằng Zeek} trên máy chủ kết nối qua SSH (\texttt{dev-server-4g}), ghi nhật ký kết nối \texttt{conn.log} theo định dạng JSON Lines.
-    \item \textbf{Tích hợp mô hình AI PyTorch MLP v4} (phiên bản \texttt{no\_ttl} với 39 đặc trưng và hiệu chỉnh logit hậu nghiệm \textit{Post-hoc Logit Adjustment} từ dự án \texttt{ML\_20261}) để phân loại lưu lượng vào 10 lớp của chuẩn UNSW-NB15.
-    \item \textbf{Kết hợp luật phát hiện theo cửa sổ trượt} theo địa chỉ IP nguồn nhằm bổ sung bằng chứng hành vi quét cổng, đột biến kết nối và tỷ lệ lỗi bắt tay cao.
-    \item \textbf{Hiển thị kết quả trên trang HTML riêng qua đường hầm SSH} trên một cổng độc lập (mặc định cổng \texttt{8585}), đồng thời loại trừ tuyệt đối cổng này khỏi phạm vi quét của Zeek ở cả tầng lọc gói BPF lẫn tầng đọc log.
+    \item \textbf{Bộ máy sự kiện (\textit{Event Engine}):} Đọc gói tin từ giao diện mạng thông qua \texttt{libpcap} (hỗ trợ bộ lọc BPF ở tầng nhân hệ điều hành), tái hợp luồng TCP/UDP, phân tích các giao thức phổ biến (HTTP, DNS, SSH, TLS, FTP) và phát sinh các sự kiện mức cao (như \texttt{connection\_state\_remove}, \texttt{http\_request}) mà không áp đặt chính sách phát hiện.
+    \item \textbf{Trình thông dịch kịch bản chính sách (\textit{Policy Script Interpreter}):} Xử lý các sự kiện do Event Engine sinh ra bằng ngôn ngữ kịch bản Zeek để ghi nhật ký (\texttt{conn.log}, \texttt{http.log}, \texttt{dns.log}, \texttt{files.log}, \texttt{weird.log}) theo định dạng TSV hoặc JSON Lines.
 \end{enumerate}
 
-\section{Kiến trúc luồng xử lý duy nhất}
+Trong đó, \texttt{conn.log} là tệp nhật ký nền tảng ghi nhận mọi phiên kết nối IP/TCP/UDP/ICMP cùng thống kê thời lượng, số gói, số byte hai chiều và trạng thái bắt tay \texttt{conn\_state}. Bảng~\ref{tab:zeek-states} tổng hợp ý nghĩa các trạng thái kết nối quan trọng của Zeek và cách hệ thống SentinelNet ánh xạ sang chuẩn UNSW-NB15.
 
-Hình~\ref{fig:architecture} mô tả toàn bộ đường đi của dữ liệu trong SentinelNet từ giao diện mạng trên máy chủ \texttt{dev-server-4g} cho tới trình duyệt trên máy cá nhân của người giám sát.
+\begin{table}[!htbp]
+\centering\small
+\caption{Các trạng thái kết nối \texttt{conn\_state} của Zeek và ánh xạ sang chuẩn UNSW-NB15}
+\label{tab:zeek-states}
+\begin{tabularx}{\linewidth}{@{}lYcc@{}}
+\toprule
+\textbf{Trạng thái Zeek} & \textbf{Ý nghĩa kỹ thuật trong phiên TCP/UDP} & \textbf{Ánh xạ UNSW} & \textbf{Thuộc nhóm lỗi} \\
+\midrule
+\texttt{SF} & Kết nối thiết lập và đóng hoàn chỉnh hai chiều (SYN $\to$ FIN). & \texttt{FIN} & Không \\
+\texttt{S0} & Chỉ thấy gói SYN từ nguồn, không có bất kỳ phản hồi nào từ đích. & \texttt{REQ} & Có \\
+\texttt{S1}, \texttt{S2}, \texttt{S3} & Kết nối đã thiết lập, chưa đóng hoàn toàn ở một hoặc hai phía. & \texttt{CON} & Không \\
+\texttt{REJ} & Nỗ lực kết nối bị đích từ chối ngay bằng gói RST. & \texttt{RST} & Có \\
+\texttt{RSTO}, \texttt{RSTR} & Kết nối đã thiết lập sau đó bị ngắt đột ngột bằng RST từ nguồn hoặc đích. & \texttt{RST} & Không \\
+\texttt{RSTOS0}, \texttt{RSTRH} & Gửi SYN rồi RST mà không thấy phản hồi hoàn chỉnh của phía còn lại. & \texttt{RST} & Có \\
+\texttt{SH}, \texttt{SHR} & Chỉ thấy SYN và FIN ở một chiều (thường gặp khi thiếu chiều phản hồi hoặc offload). & \texttt{CON} & Có \\
+\texttt{OTH} & Không thấy gói SYN (ví dụ lưu lượng giữa phiên hoặc UDP/ICMP). & \texttt{INT} & Không \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Đặt vấn đề và chuyển đổi sang luồng trực tiếp duy nhất}
+
+Trong các phiên bản thử nghiệm trước đây, dự án tồn tại song song nhiều luồng phân tán: đọc PCAP ngoại tuyến bằng mô hình cây trên dữ liệu giả lập IoT-23, ứng dụng Streamlit và trang tải CSV UNSW-NB15 thủ công. Cách tổ chức này gây chồng chéo mã nguồn, không phản ánh lưu lượng thật và dễ tạo nhiễu khi chạy trực tiếp trên máy chủ.
+
+Với mục tiêu của \textbf{Đề tài 13}, Nhóm 30 đã tái cấu trúc toàn bộ dự án \textbf{SentinelNet} thành một \textbf{luồng xử lý trực tiếp duy nhất}, xóa bỏ hoàn toàn các thành phần cũ dư thừa, đáp ứng bốn yêu cầu trọng tâm:
+\begin{enumerate}
+    \item \textbf{Quét trực tiếp bằng Zeek} trên máy chủ kết nối qua SSH (\texttt{dev-server-4g}), xuất nhật ký JSON Lines ra \texttt{runtime/zeek/conn.log}.
+    \item \textbf{Dùng trọng số AI phiên bản MLP v4 (\texttt{no\_ttl})} từ kho \texttt{ML\_20261} (39 đặc trưng không phụ thuộc TTL + \textit{Post-hoc Logit Adjustment}) làm mô hình phân loại 10 lớp tấn công.
+    \item \textbf{Kết hợp luật cửa sổ trượt Zeek} theo địa chỉ IP nguồn để tăng cường khả năng phát hiện quét cổng và đột biến lưu lượng theo thời gian thực.
+    \item \textbf{Hiển thị kết quả trên trang HTML riêng qua đường hầm SSH} tại cổng độc lập (`8585`), đồng thời \textbf{không tính cổng này cho Zeek} bằng cơ chế cách ly hai tầng.
+\end{enumerate}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!60,fill=gray!8,rounded corners=2pt,align=center,text width=3.1cm,minimum height=1.0cm,font=\footnotesize},
+  newbox/.style={draw=blue!65!black,fill=blue!6,rounded corners=2pt,align=center,text width=3.1cm,minimum height=1.0cm,font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]},thick},
+  node distance=5mm and 5mm
+]
+\node[font=\small\bfseries,anchor=west] at (-0.2,1.2) {Luồng ngoại tuyến cũ (đã loại bỏ):};
+\node[box] (o1) at (1.5,0.4) {Tệp PCAP / CSV\\có sẵn};
+\node[box,right=of o1] (o2) {Zeek ngoại tuyến\\hoặc đọc CSV};
+\node[box,right=of o2] (o3) {RF / HGB (IoT-23)\\hoặc MLP v3b};
+\node[box,right=of o3] (o4) {Streamlit /\\Classroom cục bộ};
+\draw[arr,gray!70!black] (o1)--(o2);
+\draw[arr,gray!70!black] (o2)--(o3);
+\draw[arr,gray!70!black] (o3)--(o4);
+
+\node[font=\small\bfseries,blue!65!black,anchor=west] at (-0.2,-1.0) {Luồng trực tiếp mới duy nhất (SentinelNet hiện tại):};
+\node[newbox] (n1) at (1.5,-1.85) {Lưu lượng thật trên\\\texttt{dev-server-4g}};
+\node[newbox,right=of n1] (n2) {Zeek Live JSON\\(\texttt{not port 8585})};
+\node[newbox,right=of n2] (n3) {39 đ.tr. \texttt{no\_ttl} +\\MLP v4 + Luật Zeek};
+\node[newbox,right=of n3] (n4) {HTML \texttt{127.0.0.1:8585}\\qua SSH Tunnel};
+\draw[arr,blue!65!black] (n1)--(n2);
+\draw[arr,blue!65!black] (n2)--(n3);
+\draw[arr,blue!65!black] (n3)--(n4);
+\end{tikzpicture}
+\caption{So sánh luồng ngoại tuyến cũ đã loại bỏ và luồng trực tiếp duy nhất của SentinelNet.}
+\label{fig:old-vs-new}
+\end{figure}
+
+\section{Kiến trúc tổng thể và cấu trúc mã nguồn}
+
+Hình~\ref{fig:architecture} minh họa chi tiết đường đi dữ liệu trong kiến trúc hiện tại của SentinelNet, còn Bảng~\ref{tab:modules} liệt kê vai trò cụ thể của từng tệp và module đang hoạt động trong kho mã nguồn.
 
 \begin{figure}[!htbp]
 \centering
 \begin{tikzpicture}[
   box/.style={draw=blue!60!black,fill=blue!4,rounded corners=2pt,
-    align=center,text width=4.3cm,minimum height=1.25cm,inner sep=4pt,font=\small},
-  wide/.style={box,text width=10.2cm,minimum height=1.1cm},
-  branch/.style={box,text width=5.6cm,minimum height=1.55cm},
+    align=center,text width=4.3cm,minimum height=1.15cm,inner sep=4pt,font=\small},
+  wide/.style={box,text width=11.4cm,minimum height=1.05cm},
+  branch/.style={box,text width=5.4cm,minimum height=1.65cm},
   arr/.style={-{Stealth[length=2mm]},thick,draw=blue!65!black},
-  node distance=7mm and 6mm
+  node distance=6.5mm and 6mm
 ]
-\node[wide] (nic) {\textbf{Giao diện mạng trên \texttt{dev-server-4g}} (\texttt{tailscale0})\\Bộ lọc BPF: \texttt{host <client> and host <server> and not port 8585}};
-\node[wide,below=of nic] (zeek) {\textbf{Zeek Live Capture} (\texttt{zeek/json-logs.zeek})\\Ghi nhật ký kết nối JSON Lines vào \texttt{runtime/zeek/conn.log}};
-\node[wide,below=of zeek] (tail) {\textbf{\texttt{LiveZeekMonitor}} (\texttt{sentinelnet/live\_monitor.py})\\Đọc tăng dần theo \texttt{offset}/\texttt{inode}; lọc bỏ thêm mọi kết nối chạm cổng \texttt{8585}};
+\node[wide] (nic) {\textbf{Giao diện mạng trên \texttt{dev-server-4g}} (\texttt{tailscale0} -- IP \texttt{100.111.201.103})\\Bộ lọc BPF tự động: \texttt{not port 8585} (kèm \texttt{host} khi IP SSH khớp giao diện)};
+\node[wide,below=of nic] (zeek) {\textbf{Zeek Live Capture} (\texttt{scripts/start\_zeek.sh} + \texttt{zeek/json-logs.zeek})\\Phân tích gói tin thời gian thực $\longrightarrow$ ghi JSON Lines vào \texttt{runtime/zeek/conn.log}};
+\node[wide,below=of zeek] (tail) {\textbf{\texttt{LiveZeekMonitor}} (\texttt{sentinelnet/live\_monitor.py})\\Đọc tăng dần theo \texttt{(st\_dev, st\_ino, offset)}; lọc lớp 2 mọi bản ghi chạm cổng \texttt{8585}};
 
-\node[branch,below left=10mm and -2.1cm of tail] (ml) {\textbf{Nhánh AI -- MLP v4 (\texttt{no\_ttl})}\\Trích xuất 39 đặc trưng + \texttt{ct\_*} (100 luồng)\\\texttt{TabularMLP(256,128,64)} + Logit Adj. ($\tau=0{,}45$)};
-\node[branch,below right=10mm and -2.1cm of tail] (rule) {\textbf{Nhánh Luật Zeek (Cửa sổ 60 giây)}\\Tần suất kết nối, số cổng đích phân biệt\\và tỷ lệ trạng thái lỗi theo IP nguồn};
+\node[branch,below left=9mm and -2.6cm of tail] (ml) {\textbf{Nhánh AI -- MLP v4 (\texttt{no\_ttl})}\\Trích xuất 39 đặc trưng + \texttt{ct\_*} (100 luồng)\\\texttt{TabularMLP(150,256,128,64,10)}\\Post-hoc Logit Adjustment ($\tau=0{,}45$)};
+\node[branch,below right=9mm and -2.6cm of tail] (rule) {\textbf{Nhánh Luật Zeek (Cửa sổ 60 giây)}\\Tần suất kết nối ($\ge 100$),\\Số cổng đích phân biệt ($\ge 20$),\\Tỷ lệ trạng thái lỗi ($\ge 0{,}60$, $n\ge 10$)};
 
-\node[wide,below=33mm of tail] (web) {\textbf{HTTP Server nội bộ \texttt{127.0.0.1:8585}} (\texttt{app/server.py}, \texttt{app/index.html})\\Cung cấp \texttt{GET /} và \texttt{GET /api/live} (tự động cập nhật mỗi 2 giây)};
+\node[wide,below=33mm of tail] (web) {\textbf{HTTP Server nội bộ \texttt{127.0.0.1:8585}} (\texttt{app/server.py}, \texttt{app/index.html})\\Cung cấp \texttt{GET /}, \texttt{GET /api/live}, \texttt{GET /api/health} (tự động cập nhật 2s, giữ trạng thái Xem)};
 \node[wide,below=of web] (ssh) {\textbf{Đường hầm SSH từ máy cá nhân}\\\texttt{ssh -N -L 8585:127.0.0.1:8585 dev-server-4g} $\longrightarrow$ \texttt{http://127.0.0.1:8585/}};
 
 \draw[arr] (nic)--(zeek);
 \draw[arr] (zeek)--(tail);
-\coordinate (fork) at ([yshift=-4mm]tail.south);
+\coordinate (fork) at ([yshift=-3.5mm]tail.south);
 \draw[thick,draw=blue!65!black] (tail.south)--(fork);
 \draw[arr] (fork) -| (ml.north);
 \draw[arr] (fork) -| (rule.north);
-\coordinate (join) at ([yshift=4mm]web.north);
+\coordinate (join) at ([yshift=3.5mm]web.north);
 \draw[thick,draw=blue!65!black] (ml.south) |- (join);
 \draw[thick,draw=blue!65!black] (rule.south) |- (join);
 \draw[arr] (join)--(web.north);
@@ -363,31 +453,28 @@ Hình~\ref{fig:architecture} mô tả toàn bộ đường đi của dữ liệu
 \label{fig:architecture}
 \end{figure}
 
-\section{Tổ chức mã nguồn dự án}
-
-Toàn bộ dự án được tinh gọn để không còn tồn đọng luồng ngoại tuyến hay giao diện cũ. Bảng~\ref{tab:modules} liệt kê vai trò của từng thành phần trong hệ thống hiện tại.
-
 \begin{table}[!htbp]
 \centering\small
-\caption{Cấu trúc các tệp và module chính của SentinelNet}
+\caption{Danh mục các tệp và module cốt lõi trong dự án SentinelNet sau tái cấu trúc}
 \label{tab:modules}
 \begin{tabularx}{\linewidth}{@{}lY@{}}
 \toprule
 \textbf{Tệp / Thư mục} & \textbf{Chức năng trong luồng trực tiếp} \\
 \midrule
-\texttt{zeek/json-logs.zeek} & Kích hoạt ghi log JSON Lines (\texttt{policy/tuning/json-logs}) cho Zeek. \\
-\texttt{scripts/start\_zeek.sh} & Khởi chạy Zeek trên \texttt{dev-server-4g}, tự phát hiện IP phiên SSH và tự động loại trừ cổng HTML khỏi BPF. \\
-\texttt{sentinelnet/connection.py} & Định nghĩa lược đồ kết nối chuẩn hóa \texttt{Connection} và kiểm định kiểu dữ liệu (IP, cổng, thời lượng, byte/gói). \\
-\texttt{sentinelnet/zeek\_log.py} & Đọc luồng JSON Lines hoặc TSV từ \texttt{conn.log}, đếm bản ghi hợp lệ và phân loại lỗi dòng hỏng. \\
-\texttt{sentinelnet/zeek\_features.py} & Chuyển chuỗi kết nối Zeek sang đúng 39 đặc trưng UNSW-NB15 \texttt{no\_ttl} kèm bộ đếm cửa sổ trượt 100 kết nối. \\
+\texttt{zeek/json-logs.zeek} & Kích hoạt xuất log JSON Lines (\texttt{policy/tuning/json-logs}) cho Zeek. \\
+\texttt{scripts/start\_zeek.sh} & Khởi chạy Zeek trên \texttt{dev-server-4g}, kiểm tra khớp IP giao diện và luôn loại trừ cổng HTML khỏi BPF. \\
+\texttt{sentinelnet/connection.py} & Định nghĩa bản ghi \texttt{Connection} bất biến (frozen dataclass) và kiểm định nghiêm ngặt từng trường dữ liệu. \\
+\texttt{sentinelnet/zeek\_log.py} & Đọc luồng JSON Lines hoặc TSV từ \texttt{conn.log}, thống kê số dòng hợp lệ và nguyên nhân loại dòng hỏng. \\
+\texttt{sentinelnet/zeek\_features.py} & Chuyển chuỗi kết nối Zeek sang bảng 39 đặc trưng UNSW-NB15 \texttt{no\_ttl} kèm bộ đếm cửa sổ trượt 100 kết nối. \\
 \texttt{sentinelnet/mlp\_v4.py} & Nạp trọng số \texttt{TabularMLP} và bộ tiền xử lý của MLP v4; suy luận 10 lớp có hiệu chỉnh logit theo $\tau$. \\
-\texttt{sentinelnet/rule\_config.py} & Đọc và kiểm tra tính hợp lệ của tệp cấu hình luật \texttt{configs/rules.json}. \\
-\texttt{sentinelnet/rule\_engine.py} & Đánh giá 3 luật phát hiện theo cửa sổ trượt thời gian cho từng địa chỉ IP nguồn. \\
-\texttt{sentinelnet/zeek\_capture.py} & Tạo bộ lọc BPF loại trừ cổng UI, câu lệnh chạy Zeek và câu lệnh đường hầm SSH tương ứng. \\
-\texttt{sentinelnet/live\_monitor.py} & Đọc tăng dần \texttt{conn.log}, lọc cổng HTML ở tầng ứng dụng và tổng hợp kết quả AI + luật theo thời gian thực. \\
-\texttt{app/server.py}, \texttt{app/index.html} & Máy chủ HTTP đa luồng bind trên \texttt{127.0.0.1:8585} và giao diện HTML hiển thị kết nối, xác suất 10 lớp và cảnh báo. \\
-\texttt{sentinelnet/\_\_main\_\_.py} & Giao diện dòng lệnh hợp nhất gồm 3 lệnh: \texttt{serve}, \texttt{zeek-cmd} và \texttt{inspect}. \\
-\texttt{artifacts/mlp\_v4/} & Lưu trọng số \texttt{.pt}, bộ tiền xử lý \texttt{.joblib} và báo cáo chỉ số \texttt{metrics.json} của MLP v4. \\
+\texttt{sentinelnet/rule\_config.py} & Đọc và xác thực tệp cấu hình luật \texttt{configs/rules.json}. \\
+\texttt{sentinelnet/rule\_engine.py} & Chấm điểm 3 luật hành vi theo cửa sổ trượt thời gian cho từng địa chỉ IP nguồn. \\
+\texttt{sentinelnet/zeek\_capture.py} & Kiểm tra địa chỉ IP của giao diện mạng, dựng bộ lọc BPF, lệnh Zeek và lệnh đường hầm SSH. \\
+\texttt{sentinelnet/live\_monitor.py} & Đọc tăng dần \texttt{conn.log}, lọc cổng HTML ở tầng ứng dụng và trả về ảnh chụp JSON an toàn đa luồng. \\
+\texttt{app/server.py}, \texttt{app/index.html} & Máy chủ HTTP nội bộ \texttt{127.0.0.1:8585} và giao diện HTML giám sát trực tiếp. \\
+\texttt{app/upload\_probe.py} & Trang tải tệp thử (cổng \texttt{8503}, tối đa 2 MiB) giúp tạo lưu lượng HTTP thật để Zeek thu mẫu. \\
+\texttt{sentinelnet/\_\_main\_\_.py} & Giao diện dòng lệnh hợp nhất với 3 lệnh: \texttt{serve}, \texttt{zeek-cmd} và \texttt{inspect}. \\
+\texttt{artifacts/mlp\_v4/} & Trọng số PyTorch \texttt{.pt}, bộ tiền xử lý \texttt{.joblib} và chỉ số \texttt{metrics.json} của MLP v4. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -396,283 +483,773 @@ Toàn bộ dự án được tinh gọn để không còn tồn đọng luồng 
 % CHƯƠNG 2
 % ==========================================
 
-\chapter{Thu thập lưu lượng bằng Zeek và trích xuất đặc trưng trực tiếp}
+\chapter{Thu thập lưu lượng qua SSH và trích xuất đặc trưng trực tiếp}
 \label{chap:zeek}
 
-\section{Quét lưu lượng từ máy kết nối SSH và loại trừ cổng hiển thị}
+\section{Bài toán tự nhiễu lưu lượng và cơ chế cách ly cổng HTML hai tầng}
 
-Zeek \citep{Paxson1999Bro} phân tích gói tin thụ động trên giao diện mạng và tổng hợp mỗi phiên giao tiếp thành một bản ghi kết nối trong \texttt{conn.log}. Trong môi trường triển khai trên \texttt{dev-server-4g} (kết nối qua giao diện mạng riêng \texttt{tailscale0}), tập lệnh \texttt{scripts/start\_zeek.sh} và module \texttt{sentinelnet/zeek\_capture.py} tự động hóa hai yêu cầu vận hành cốt lõi:
+Khi triển khai một bảng điều khiển web trực tiếp ngay trên máy chủ đang chạy Zeek, nếu giao diện web gửi yêu cầu cập nhật \texttt{/api/live} mỗi 2 giây qua cùng giao diện mạng đang bị Zeek lắng nghe, mỗi chu kỳ làm mới sẽ tự sinh thêm kết nối TCP mới vào \texttt{conn.log}. Hệ quả là số bản ghi tăng liên tục ngay cả khi mạng hoàn toàn rảnh, làm sai lệch thống kê và gây nhiễu cho cả bộ luật cửa sổ trượt lẫn mô hình AI.
 
-\begin{enumerate}[label=\textbf{Cơ chế \arabic*.},leftmargin=*]
-    \item \textbf{Tự động xác định phạm vi phiên kết nối SSH:} Khi chạy trong phiên đăng nhập SSH, hệ thống đọc biến môi trường \texttt{\$SSH\_CONNECTION} có dạng \texttt{<client\_ip> <client\_port> <server\_ip> <server\_port>} để rút trích cặp IP máy khách và máy chủ, sinh mệnh đề BPF \texttt{host <client\_ip> and host <server\_ip>}. Người dùng vẫn có thể ghi đè qua tham số \texttt{--client-ip} và \texttt{--server-ip}.
-    \item \textbf{Cách ly cổng hiển thị HTML ở hai lớp độc lập:}
+SentinelNet giải quyết triệt để vấn đề này bằng \textbf{cơ chế cách ly hai tầng độc lập} kết hợp đường hầm SSH (Hình~\ref{fig:isolation}):
+\begin{enumerate}[label=\textbf{Tầng \arabic*.},leftmargin=*]
+    \item \textbf{Cách ly tầng mạng và nhân hệ điều hành (Loopback + SSH + BPF):}
     \begin{itemize}
-        \item \textit{Lớp lọc gói BPF tại Zeek:} Bộ lọc luôn gắn điều kiện \texttt{not port <ui\_port>} (mặc định \texttt{not port 8585}) để nhân hệ điều hành không chuyển gói tin của giao diện web cho Zeek phân tích.
-        \item \textit{Lớp lọc ứng dụng tại \texttt{LiveZeekMonitor}:} Ngay cả khi người dùng trỏ tới một tệp \texttt{conn.log} ghi sẵn không có bộ lọc BPF, mọi bản ghi thỏa \texttt{orig\_p == ui\_port} hoặc \texttt{resp\_p == ui\_port} đều bị loại trước khi đưa vào cửa sổ phân tích và được thống kê riêng qua chỉ số \texttt{ignored\_ui\_port}.
+        \item Máy chủ HTML chỉ bind trên giao diện nội bộ \texttt{127.0.0.1:8585}, không mở ra giao diện mạng vật lý hay Tailscale. Người dùng truy cập qua đường hầm SSH (\texttt{ssh -N -L 8585:127.0.0.1:8585 dev-server-4g}).
+        \item Bộ lọc BPF truyền cho Zeek luôn chứa mệnh đề \texttt{not port 8585}. Ngay cả khi người dùng cấu hình bind trên giao diện mạng khác, nhân hệ điều hành cũng loại bỏ toàn bộ gói tin đi/đến cổng \texttt{8585} trước khi tới bộ máy sự kiện của Zeek.
+    \end{itemize}
+    \item \textbf{Cách ly tầng ứng dụng tại \texttt{LiveZeekMonitor}:}
+    \begin{itemize}
+        \item Trong hàm \texttt{accept()} của \texttt{LiveZeekMonitor.\_poll\_file()}, mọi bản ghi có \texttt{orig\_p == exclude\_port} hoặc \texttt{resp\_p == exclude\_port} đều bị loại bỏ trước khi đưa vào hàng đợi phân tích và được ghi nhận vào bộ đếm \texttt{ignored\_ui\_port}.
+        \item Lớp bảo vệ này đảm bảo an toàn ngay cả khi đọc lại tệp \texttt{conn.log} ghi trước đó mà chưa áp dụng bộ lọc BPF.
     \end{itemize}
 \end{enumerate}
 
-\section{Đọc tăng dần và chuẩn hóa nhật ký \texttt{conn.log}}
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=blue!60!black,fill=blue!4,rounded corners=2pt,align=center,text width=3.5cm,minimum height=1.1cm,font=\footnotesize},
+  okbox/.style={draw=green!50!black,fill=green!6,rounded corners=2pt,align=center,text width=3.4cm,minimum height=1.0cm,font=\footnotesize},
+  drop/.style={draw=red!65!black,fill=red!6,rounded corners=2pt,align=center,text width=3.2cm,minimum height=0.95cm,font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]},thick},
+  node distance=7mm and 8mm
+]
+\node[box] (pkt) {Gói tin đến trên\\\texttt{tailscale0}};
+\node[box,right=of pkt] (bpf) {\textbf{Lớp 1: BPF tại Zeek}\\\texttt{not port 8585}};
+\node[drop,below=of bpf] (drop1) {Bỏ qua ở tầng nhân\\(không ghi \texttt{conn.log})};
+\node[box,right=of bpf] (tail) {\textbf{Lớp 2: \texttt{LiveZeekMonitor}}\\Kiểm tra \texttt{orig\_p/resp\_p}};
+\node[drop,below=of tail] (drop2) {Bỏ qua ở tầng app\\(\texttt{ignored\_ui\_port++})};
+\node[okbox,right=of tail] (score) {Chấm điểm bằng\\MLP v4 + Luật Zeek};
 
-Zeek chạy kèm tệp cấu hình \texttt{zeek/json-logs.zeek} (\texttt{@load policy/tuning/json-logs}) để mỗi dòng trong \texttt{runtime/zeek/conn.log} là một đối tượng JSON độc lập. Module \texttt{LiveZeekMonitor} theo dõi tệp theo cơ chế đọc tăng dần:
+\draw[arr,blue!65!black] (pkt)--(bpf);
+\draw[arr,red!65!black] (bpf)-- node[right,font=\scriptsize]{port = 8585} (drop1);
+\draw[arr,blue!65!black] (bpf)-- node[above,font=\scriptsize]{port $\ne$ 8585} (tail);
+\draw[arr,red!65!black] (tail)-- node[right,font=\scriptsize]{port = 8585} (drop2);
+\draw[arr,green!50!black] (tail)-- node[above,font=\scriptsize]{hợp lệ} (score);
+\end{tikzpicture}
+\caption{Cơ chế cách ly cổng hiển thị HTML (\texttt{8585}) ở hai tầng độc lập để không tính cho Zeek.}
+\label{fig:isolation}
+\end{figure}
+
+\section{Xử lý khớp giao diện mạng khi kết nối SSH đa giao diện}
+
+Trên máy chủ thực tế \texttt{dev-server-4g}, tồn tại đồng thời nhiều giao diện mạng: giao diện LAN vật lý \texttt{enp3s0} (\texttt{192.168.1.226}) và giao diện mạng riêng \texttt{tailscale0} (\texttt{100.111.201.103}). Nếu người dùng đăng nhập SSH vào máy chủ qua mạng LAN (\texttt{192.168.1.62} $\to$ \texttt{192.168.1.226}) nhưng lại chạy Zeek lắng nghe trên \texttt{tailscale0}, việc mù quáng đưa cặp IP trong biến môi trường \texttt{\$SSH\_CONNECTION} vào bộ lọc BPF sẽ tạo ra lệnh sai lệch giao diện (\texttt{-i tailscale0 -f 'host 192.168.1.62 and host 192.168.1.226 ...'}), khiến Zeek không bắt được gói tin nào.
+
+Để khắc phục triệt để, cả \texttt{scripts/start\_zeek.sh} lẫn hàm \texttt{detect\_ssh\_endpoints(interface=...)} trong \texttt{sentinelnet/zeek\_capture.py} đều thực hiện kiểm tra địa chỉ gán thực tế của giao diện bằng lệnh hệ thống \texttt{ip -o addr show dev <interface>}:
 \begin{itemize}
-    \item Lưu cặp định danh thiết bị và inode \texttt{(st\_dev, st\_ino)} cùng vị trí con trỏ \texttt{offset} hiện tại; nếu tệp bị xoay vòng (\textit{log rotation}) hoặc bị cắt ngắn (\texttt{offset > st\_size}), bộ đệm được đặt lại sạch từ đầu tệp.
-    \item Các dòng chưa kết thúc bằng ký tự xuống dòng \texttt{\textbackslash n} được giữ lại trong bộ đệm \texttt{\_pending} tới chu kỳ đọc tiếp theo để tránh lỗi phân tích JSON dang dở khi Zeek đang ghi.
-    \item Mỗi dòng hoàn chỉnh đi qua \texttt{normalize\_log} để kiểm tra các trường bắt buộc (\texttt{ts}, \texttt{uid}, \texttt{id.orig\_h}, \texttt{id.orig\_p}, \texttt{id.resp\_h}, \texttt{id.resp\_p}, \texttt{proto}) và các trường tùy chọn (\texttt{service}, \texttt{duration}, \texttt{orig\_bytes}, \texttt{resp\_bytes}, \texttt{orig\_ip\_bytes}, \texttt{resp\_ip\_bytes}, \texttt{orig\_pkts}, \texttt{resp\_pkts}, \texttt{missed\_bytes}, \texttt{conn\_state}, \texttt{history}). Dòng lỗi được đếm riêng vào \texttt{rejected\_lines} mà không làm gián đoạn luồng trực tiếp.
+    \item Nếu \texttt{server\_ip} đọc từ \texttt{\$SSH\_CONNECTION} thật sự thuộc giao diện đang chọn, bộ lọc BPF tự động thu hẹp thành \texttt{host <client\_ip> and host <server\_ip> and not port 8585}.
+    \item Nếu không trùng giao diện (như trường hợp SSH qua LAN nhưng quét Tailscale), hệ thống tự động chuyển về bộ lọc tổng quát \texttt{not port 8585} để bắt đầy đủ mọi lưu lượng đi qua \texttt{tailscale0}.
 \end{itemize}
 
-\section{Ánh xạ nhật ký Zeek sang 39 đặc trưng UNSW-NB15 \texttt{no\_ttl}}
+\section{Đọc tăng dần \texttt{conn.log} và kiểm định lược đồ \texttt{Connection}}
 
-Mô hình MLP v4 sử dụng đúng 39 đặc trưng gốc của bộ UNSW-NB15 \citep{MoustafaSlay2015,MoustafaSlay2016} sau khi loại bỏ \texttt{id}, \texttt{label}, \texttt{attack\_cat} và 3 trường TTL bám testbed (\texttt{sttl}, \texttt{dttl}, \texttt{ct\_state\_ttl}). Việc loại bỏ nhóm TTL giúp mô hình tránh học dấu vết môi trường giả lập cũ, đồng thời phù hợp với thực tế triển khai vì \texttt{conn.log} chuẩn của Zeek không ghi trường TTL.
+Trong quá trình chạy trực tiếp, Zeek ghi nối tiếp từng đối tượng JSON vào cuối tệp \texttt{runtime/zeek/conn.log} và có thể xoay vòng tệp theo lịch. Module \texttt{LiveZeekMonitor} duy trì bốn biến trạng thái nội bộ được bảo vệ bằng khóa \texttt{threading.Lock}:
+\begin{itemize}
+    \item \texttt{\_identity = (st\_dev, st\_ino)}: Định danh duy nhất của tệp trên hệ thống tệp tin để phát hiện sự kiện xoay vòng log.
+    \item \texttt{\_offset}: Vị trí byte đã đọc tới, cho phép chỉ đọc phần dữ liệu mới sinh (tối đa \texttt{256 KiB} mỗi lượt) mà không đọc lại từ đầu tệp. Nếu \texttt{\_offset > st\_size} (tệp bị cắt ngắn), trạng thái được đặt lại sạch.
+    \item \texttt{\_pending}: Bộ đệm byte lưu phần cuối của dòng chưa kết thúc bằng ký tự \texttt{\textbackslash n}, tránh lỗi phân tích JSON khi Zeek đang ghi dở.
+    \item \texttt{\_connections}: Hàng đợi trượt \texttt{deque(maxlen=1000)} giữ tối đa 1.000 kết nối gần nhất để kiểm soát chặt bộ nhớ và thời gian suy luận.
+\end{itemize}
 
-Với mỗi cửa sổ kết nối đang hoạt động (tối đa 1.000 bản ghi gần nhất), module \texttt{sentinelnet/zeek\_features.py} xây dựng bảng 39 cột theo bốn nhóm chuyển đổi trình bày ở Bảng~\ref{tab:feature-map}.
+Mỗi dòng hoàn chỉnh được đưa qua \texttt{normalize\_log} (\texttt{sentinelnet/zeek\_log.py}) và lớp \texttt{Connection.from\_zeek} (\texttt{sentinelnet/connection.py}). Bảng~\ref{tab:schema-validation} mô tả các quy tắc kiểm định áp dụng cho từng trường; dòng không đạt kiểm định bị loại và đếm theo mã lỗi đầu tiên trong \texttt{NormalizationReport} mà không làm gián đoạn luồng trực tiếp.
 
 \begin{table}[!htbp]
 \centering\small
-\caption{Ánh xạ từ bản ghi \texttt{conn.log} của Zeek sang 39 đặc trưng UNSW-NB15 \texttt{no\_ttl}}
-\label{tab:feature-map}
-\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\caption{Quy tắc kiểm định lược đồ \texttt{Connection} cho nhật ký Zeek}
+\label{tab:schema-validation}
+\begin{tabularx}{\linewidth}{@{}lcY@{}}
 \toprule
-\textbf{Nhóm đặc trưng} & \textbf{Các cột UNSW-NB15 \texttt{no\_ttl}} & \textbf{Cách trích xuất từ Zeek \texttt{conn.log}} \\
+\textbf{Trường Zeek} & \textbf{Bắt buộc} & \textbf{Quy tắc kiểm định kiểu và miền giá trị} \\
 \midrule
-Cơ bản \& lưu lượng (8) &
-\texttt{dur}, \texttt{proto}, \texttt{service}, \texttt{state}, \texttt{spkts}, \texttt{dpkts}, \texttt{sbytes}, \texttt{dbytes} &
-Lấy trực tiếp từ \texttt{duration}, \texttt{proto}, \texttt{service} (mặc định \texttt{-}), \texttt{orig\_pkts}, \texttt{resp\_pkts}, ưu tiên \texttt{orig\_ip\_bytes}/\texttt{resp\_ip\_bytes}; ánh xạ \texttt{conn\_state} sang \texttt{FIN/REQ/RST/CON/INT}. \\
-Tốc độ \& kích thước TB (7) &
-\texttt{rate}, \texttt{sload}, \texttt{dload}, \texttt{sinpkt}, \texttt{dinpkt}, \texttt{smean}, \texttt{dmean} &
-Tính trực tiếp từ thời lượng \texttt{dur}, số gói và số byte hai chiều (công thức bên dưới). \\
-Cửa sổ trượt 100 luồng (7) &
-\texttt{ct\_srv\_src}, \texttt{ct\_dst\_ltm}, \texttt{ct\_src\_dport\_ltm}, \texttt{ct\_dst\_sport\_ltm}, \texttt{ct\_dst\_src\_ltm}, \texttt{ct\_src\_ltm}, \texttt{ct\_srv\_dst} &
-Đếm trực tiếp trên hàng đợi trượt gồm tối đa $W=100$ kết nối gần nhất theo cặp (IP nguồn, cổng nguồn, IP đích, cổng đích, dịch vụ). \\
-Ứng dụng \& chỉ báo (5) &
-\texttt{trans\_depth}, \texttt{response\_body\_len}, \texttt{is\_ftp\_login}, \texttt{ct\_ftp\_cmd}, \texttt{ct\_flw\_http\_mthd}, \texttt{is\_sm\_ips\_ports} &
-Suy diễn từ \texttt{service} (\texttt{http}/\texttt{ftp}) và điều kiện \texttt{orig\_h == resp\_h} đồng thời \texttt{orig\_p == resp\_p}. \\
-Trường TCP/Jitter không có trong \texttt{conn.log} (11) &
-\texttt{sloss}, \texttt{dloss}, \texttt{sjit}, \texttt{djit}, \texttt{swin}, \texttt{stcpb}, \texttt{dtcpb}, \texttt{dwin}, \texttt{tcprtt}, \texttt{synack}, \texttt{ackdat} &
-Đặt \texttt{0} cho các trường TCP khi giao thức không phải TCP; đặt \texttt{NaN} cho các trường không đo được để \texttt{SimpleImputer(median)} trong preprocessor điền trung vị tập huấn luyện. \\
+\texttt{uid}, \texttt{proto} & Có & Chuỗi khác rỗng, không chỉ gồm khoảng trắng. \\
+\texttt{ts} & Có & Số thực hữu hạn (\texttt{isfinite}), loại bỏ kiểu boolean và \texttt{NaN/Inf}. \\
+\texttt{id.orig\_h}, \texttt{id.resp\_h} & Có & Địa chỉ IPv4 hoặc IPv6 hợp lệ xác thực bằng \texttt{ipaddress.ip\_address}. \\
+\texttt{id.orig\_p}, \texttt{id.resp\_p} & Có & Số nguyên không âm thuộc đoạn $[0,\, 65535]$. \\
+\texttt{duration} & Không & Nếu có giá trị phải là số thực hữu hạn $\ge 0$. \\
+\texttt{orig\_bytes}, \texttt{resp\_bytes}, \texttt{orig\_ip\_bytes}, \texttt{resp\_ip\_bytes}, \texttt{orig\_pkts}, \texttt{resp\_pkts}, \texttt{missed\_bytes} & Không & Nếu có giá trị phải là số nguyên không âm ($\ge 0$). \\
+\texttt{service}, \texttt{conn\_state}, \texttt{history} & Không & Chuỗi tùy chọn (cho phép \texttt{None} hoặc chuỗi rỗng). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Cụ thể, với các kết nối có thời lượng $\texttt{dur} > 0$, các đặc trưng tốc độ và thời gian giữa các gói được tính như sau:
+\section{Trích xuất 39 đặc trưng UNSW-NB15 \texttt{no\_ttl} từ Zeek}
+
+Để mô hình MLP v4 huấn luyện trên UNSW-NB15 có thể suy luận trực tiếp trên luồng \texttt{conn.log} của Zeek, module \texttt{sentinelnet/zeek\_features.py} thực hiện ánh xạ từng bản ghi \texttt{Connection} kèm ngữ cảnh cửa sổ trượt 100 kết nối gần nhất (\texttt{CT\_WINDOW = 100}) sang đúng 39 cột của tập \texttt{no\_ttl} (Hình~\ref{fig:feature-pipeline}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=blue!60!black,fill=blue!4,rounded corners=2pt,align=center,text width=3.1cm,minimum height=1.25cm,font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]},thick,draw=blue!65!black},
+  node distance=5mm
+]
+\node[box] (z) {Chuỗi \texttt{Connection}\\từ \texttt{conn.log}};
+\node[box,right=of z] (b) {Đặc trưng cơ bản\\\& tốc độ (15 cột)\\+ ứng dụng (6 cột)};
+\node[box,right=of b] (w) {Hàng đợi trượt\\$W=100$ kết nối\\$\to$ 7 cột \texttt{ct\_*}};
+\node[box,right=of w] (m) {11 cột TCP/Jitter\\đặt \texttt{NaN}/\texttt{0}\\$\to$ Imputer};
+\node[box,right=of m,fill=green!6,draw=green!50!black] (out) {DataFrame\\39 cột \texttt{no\_ttl}\\$\to$ 150 chiều};
+\draw[arr] (z)--(b);
+\draw[arr] (b)--(w);
+\draw[arr] (w)--(m);
+\draw[arr] (m)--(out);
+\end{tikzpicture}
+\caption{Quy trình chuyển đổi từ bản ghi \texttt{conn.log} của Zeek sang 39 đặc trưng UNSW-NB15 \texttt{no\_ttl}.}
+\label{fig:feature-pipeline}
+\end{figure}
+
+Với mỗi kết nối $i$ có thời lượng $\texttt{dur}_i$, số gói hai chiều $(\texttt{spkts}_i, \texttt{dpkts}_i)$ và tổng byte IP hai chiều $(\texttt{sbytes}_i, \texttt{dbytes}_i)$ (ưu tiên \texttt{orig\_ip\_bytes}/\texttt{resp\_ip\_bytes}, dự phòng sang \texttt{orig\_bytes}/\texttt{resp\_bytes}), các đặc trưng tốc độ và kích thước gói trung bình được tính bằng:
 \[
-\texttt{rate} = \frac{\texttt{spkts} + \texttt{dpkts}}{\texttt{dur}},
+\texttt{rate}_i = \frac{\texttt{spkts}_i + \texttt{dpkts}_i}{\texttt{dur}_i},
 \qquad
-\texttt{sload} = \frac{8 \cdot \texttt{sbytes}}{\texttt{dur}},
+\texttt{sload}_i = \frac{8 \cdot \texttt{sbytes}_i}{\texttt{dur}_i},
 \qquad
-\texttt{dload} = \frac{8 \cdot \texttt{dbytes}}{\texttt{dur}},
+\texttt{dload}_i = \frac{8 \cdot \texttt{dbytes}_i}{\texttt{dur}_i},
 \]
 \[
-\texttt{sinpkt} = \frac{1000 \cdot \texttt{dur}}{\texttt{spkts}},
+\texttt{sinpkt}_i = \frac{1000 \cdot \texttt{dur}_i}{\texttt{spkts}_i},
 \qquad
-\texttt{dinpkt} = \frac{1000 \cdot \texttt{dur}}{\texttt{dpkts}},
+\texttt{dinpkt}_i = \frac{1000 \cdot \texttt{dur}_i}{\texttt{dpkts}_i},
 \qquad
-\texttt{smean} = \frac{\texttt{sbytes}}{\texttt{spkts}},
+\texttt{smean}_i = \frac{\texttt{sbytes}_i}{\texttt{spkts}_i},
 \qquad
-\texttt{dmean} = \frac{\texttt{dbytes}}{\texttt{dpkts}},
+\texttt{dmean}_i = \frac{\texttt{dbytes}_i}{\texttt{dpkts}_i},
 \]
-(bằng $0$ khi mẫu số bằng $0$). Đồng thời, trạng thái kết nối của Zeek được ánh xạ nhất quán sang nhãn trạng thái của UNSW-NB15: \texttt{SF} $\to$ \texttt{FIN}, \texttt{S0} $\to$ \texttt{REQ}, nhóm đặt lại (\texttt{REJ}, \texttt{RSTO}, \texttt{RSTR}, \texttt{RSTOS0}, \texttt{RSTRH}) $\to$ \texttt{RST}, nhóm đang thiết lập/bán đóng (\texttt{S1}, \texttt{S2}, \texttt{S3}, \texttt{SH}, \texttt{SHR}) $\to$ \texttt{CON}, và các trạng thái còn lại $\to$ \texttt{INT}.
+(gán bằng $0$ khi mẫu số bằng $0$). Gọi $\mathcal{W}_i$ là tập tối đa 100 kết nối gần nhất kết thúc tại $i$, bảy bộ đếm ngữ cảnh \texttt{ct\_*} được tính trực tiếp theo định nghĩa gốc của UNSW-NB15 \citep{MoustafaSlay2015}:
+\begin{align*}
+\texttt{ct\_srv\_src}_i &= \left|\{j \in \mathcal{W}_i : \text{orig\_h}_j = \text{orig\_h}_i \wedge \text{srv}_j = \text{srv}_i\}\right|, \\
+\texttt{ct\_dst\_ltm}_i &= \left|\{j \in \mathcal{W}_i : \text{resp\_h}_j = \text{resp\_h}_i\}\right|, \\
+\texttt{ct\_src\_dport\_ltm}_i &= \left|\{j \in \mathcal{W}_i : \text{orig\_h}_j = \text{orig\_h}_i \wedge \text{resp\_p}_j = \text{resp\_p}_i\}\right|, \\
+\texttt{ct\_dst\_sport\_ltm}_i &= \left|\{j \in \mathcal{W}_i : \text{resp\_h}_j = \text{resp\_h}_i \wedge \text{orig\_p}_j = \text{orig\_p}_i\}\right|, \\
+\texttt{ct\_dst\_src\_ltm}_i &= \left|\{j \in \mathcal{W}_i : \text{orig\_h}_j = \text{orig\_h}_i \wedge \text{resp\_h}_j = \text{resp\_h}_i\}\right|, \\
+\texttt{ct\_src\_ltm}_i &= \left|\{j \in \mathcal{W}_i : \text{orig\_h}_j = \text{orig\_h}_i\}\right|, \\
+\texttt{ct\_srv\_dst}_i &= \left|\{j \in \mathcal{W}_i : \text{resp\_h}_j = \text{resp\_h}_i \wedge \text{srv}_j = \text{srv}_i\}\right|.
+\end{align*}
+
+Bảng~\ref{tab:feature-map} tóm tắt toàn bộ 39 đặc trưng đầu vào và cách xử lý đối với 11 trường tầng TCP/jitter không xuất hiện trực tiếp trong \texttt{conn.log} chuẩn của Zeek.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Bảng tổng hợp 39 đặc trưng UNSW-NB15 \texttt{no\_ttl} trích xuất từ Zeek \texttt{conn.log}}
+\label{tab:feature-map}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+\textbf{Nhóm đặc trưng} & \textbf{Danh sách cột (39 cột)} & \textbf{Nguồn giá trị từ Zeek} \\
+\midrule
+Cơ bản \& lưu lượng (8) &
+\texttt{dur}, \texttt{proto}, \texttt{service}, \texttt{state}, \texttt{spkts}, \texttt{dpkts}, \texttt{sbytes}, \texttt{dbytes} &
+Trực tiếp từ \texttt{conn.log}; chuẩn hóa \texttt{service} về chữ thường (lấy dịch vụ đầu tiên nếu có dấu phẩy, mặc định \texttt{-}); ánh xạ \texttt{conn\_state} theo Bảng~\ref{tab:zeek-states}. \\
+Tốc độ \& thời gian gói (7) &
+\texttt{rate}, \texttt{sload}, \texttt{dload}, \texttt{sinpkt}, \texttt{dinpkt}, \texttt{smean}, \texttt{dmean} &
+Tính từ \texttt{dur}, số gói và byte hai chiều theo các công thức chuẩn. \\
+Cửa sổ trượt 100 luồng (7) &
+\texttt{ct\_srv\_src}, \texttt{ct\_dst\_ltm}, \texttt{ct\_src\_dport\_ltm}, \texttt{ct\_dst\_sport\_ltm}, \texttt{ct\_dst\_src\_ltm}, \texttt{ct\_src\_ltm}, \texttt{ct\_srv\_dst} &
+Tính chính xác trên hàng đợi trượt \texttt{CT\_WINDOW = 100}. \\
+Ứng dụng \& chỉ báo (6) &
+\texttt{trans\_depth}, \texttt{response\_body\_len}, \texttt{is\_ftp\_login}, \texttt{ct\_ftp\_cmd}, \texttt{ct\_flw\_http\_mthd}, \texttt{is\_sm\_ips\_ports} &
+Suy diễn từ \texttt{service == "http"/"ftp"} và điều kiện trùng IP/cổng hai đầu (\texttt{is\_sm\_ips\_ports}). \\
+TCP/Jitter không có trong \texttt{conn.log} (11) &
+\texttt{sloss}, \texttt{dloss}, \texttt{sjit}, \texttt{djit}, \texttt{swin}, \texttt{stcpb}, \texttt{dtcpb}, \texttt{dwin}, \texttt{tcprtt}, \texttt{synack}, \texttt{ackdat} &
+Đặt \texttt{0} cho trường TCP trên giao thức phi-TCP; đặt \texttt{NaN} khi không đo được để \texttt{SimpleImputer(median)} trong preprocessor điền trung vị huấn luyện thay vì tạo số 0 sai lệch. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % ==========================================
 % CHƯƠNG 3
 % ==========================================
 
-\chapter{Mô hình AI MLP v4 và bộ luật cửa sổ trượt Zeek}
+\chapter{Mô hình AI MLP v4 trên UNSW-NB15 và bộ luật Zeek}
 \label{chap:model}
 
-\section{Tiền xử lý và kiến trúc PyTorch MLP v4 (\texttt{no\_ttl})}
+\section{Bộ dữ liệu UNSW-NB15 và thách thức mất cân bằng lớp}
 
-Mô hình AI của hệ thống được lấy từ thiết kế phiên bản \textbf{MLP v4} trong kho mã nguồn \ghlink{https://github.com/luongvanhungnet/ML_20261/blob/main/MLP/unsw_nb15_mlp_v4_fair_colab.ipynb}{\texttt{ML\_20261/MLP/unsw\_nb15\_mlp\_v4\_fair\_colab.ipynb}}. So với các bản MLP trước đó, phiên bản v4 khắc phục đồng thời ba vấn đề:
-\begin{enumerate}
-    \item \textbf{Chống rò rỉ dòng trùng khi kiểm chứng:} Tập huấn luyện UNSW-NB15 gồm 175.341 dòng chứa nhiều bản ghi trùng hệt vector đặc trưng. Thay vì tách ngẫu nhiên, tập huấn luyện được chia bằng \texttt{StratifiedGroupKFold} (5 fold, \texttt{seed=42}) theo mã băm của vector 39 đặc trưng, đảm bảo không có vector nào xuất hiện ở cả tập train (140.960 dòng) và tập validation (34.381 dòng).
-    \item \textbf{Dùng 39 đặc trưng \texttt{no\_ttl}:} Loại bỏ hoàn toàn \texttt{sttl}, \texttt{dttl}, \texttt{ct\_state\_ttl}, vừa giúp mô hình khái quát hơn khỏi cấu hình testbed, vừa khớp với khả năng thu thập của Zeek \texttt{conn.log}.
-    \item \textbf{Chuẩn hóa phân phối bằng \texttt{ColumnTransformer}:}
-    \begin{itemize}
-        \item 36 cột số qua \texttt{SimpleImputer(strategy="median")} và \texttt{QuantileTransformer(n\_quantiles=1000, output\_distribution="normal", random\_state=42)} để đưa các đại lượng lệch mạnh (như \texttt{sbytes}, \texttt{sload}, \texttt{rate}) về phân phối chuẩn.
-        \item 3 cột danh mục (\texttt{proto}, \texttt{service}, \texttt{state}) qua \texttt{SimpleImputer(strategy="most\_frequent")} và \texttt{OneHotEncoder(handle\_unknown="ignore", min\_frequency=0.0005)}.
-    \end{itemize}
-    Sau biến đổi, mỗi bản ghi có đúng \textbf{150 chiều} (\texttt{in\_dim = 150}).
-\end{enumerate}
-
-Kiến trúc mạng \texttt{TabularMLP} gồm 3 khối ẩn liên tiếp với số nơ-ron $(256, 128, 64)$:
-\[
-\mathbf{x}\in\mathbb{R}^{150}
-\longrightarrow [\text{Linear}(256) \to \text{BatchNorm1d} \to \text{ReLU} \to \text{Dropout}(0{,}25)]
-\longrightarrow [\dots 128 \dots]
-\longrightarrow [\dots 64 \dots]
-\longrightarrow \text{Linear}(10).
-\]
-Mạng được huấn luyện bằng lan truyền ngược \citep{Rumelhart1986BP} với hàm mất mát Cross-Entropy chuẩn, bộ tối ưu \texttt{AdamW} \citep{KingmaBa2015Adam} ($\text{lr}=10^{-3}$, $\text{weight\_decay}=10^{-3}$), lịch giảm tốc độ học \texttt{ReduceLROnPlateau} và dừng sớm theo tiêu chí Grouped Validation Macro-F1 (patience $=10$, batch size $=512$).
-
-\section{Hiệu chỉnh logit hậu nghiệm (Post-hoc Logit Adjustment)}
-
-Do UNSW-NB15 mất cân bằng lớp rất mạnh (tỷ lệ \texttt{Normal} so với \texttt{Worms} lên tới hơn $430:1$), việc huấn luyện với hàm Cross-Entropy chuẩn thường thiên về các lớp đông, còn việc phạt trọng số quá mạnh ngay trong quá trình huấn luyện lại làm mất ổn định ranh giới quyết định. MLP v4 áp dụng kỹ thuật \textit{Post-hoc Logit Adjustment} \citep{Menon2021LogitAdjustment}: giữ nguyên trọng số mạng học từ Cross-Entropy chuẩn, sau đó hiệu chỉnh vector logits đầu ra $\mathbf{z}(\mathbf{x}) \in \mathbb{R}^{10}$ theo phân phối tiên nghiệm $\pi_k$ của tập huấn luyện:
-\[
-z'_k(\mathbf{x}) = z_k(\mathbf{x}) - \tau \log \pi_k,
-\qquad
-\hat{p}_k(\mathbf{x}) = \frac{\exp(z'_k(\mathbf{x}))}{\sum_{j=1}^{10} \exp(z'_j(\mathbf{x}))},
-\qquad
-\hat{y}(\mathbf{x}) = \arg\max_{k \in \{1,\dots,10\}} \hat{p}_k(\mathbf{x}).
-\]
-Tham số nhiệt độ $\tau \in [0;\, 0{,}8]$ được dò lưới 33 điểm trên tập Grouped Validation nhằm tối đa hóa Macro-F1. Trọng số mạng, giá trị $\tau$ tối ưu và vector $\log \pi$ được lưu chung trong tệp \texttt{artifacts/mlp\_v4/best\_unsw\_nb15\_mlp\_v4\_no\_ttl.pt}.
-
-\section{Kết quả huấn luyện và đánh giá MLP v4}
-
-Quá trình tái lập huấn luyện MLP v4 trên tập train 175.341 dòng và đánh giá trên tập test chính thức 82.332 dòng hoàn tất trong 82,6 giây (dừng sớm tại epoch 42, tốt nhất ở epoch 32). Bảng~\ref{tab:mlp-v4-metrics} tổng hợp các chỉ số ghi nhận trong \texttt{artifacts/mlp\_v4/metrics.json}.
+UNSW-NB15 do Cyber Range Lab (UNSW Canberra) xây dựng nhằm thay thế các bộ dữ liệu cũ như KDD99 bằng hỗn hợp lưu lượng bình thường hiện đại và 9 nhóm tấn công mạng thực tế \citep{MoustafaSlay2015,MoustafaSlay2016,UNSWNB15Official}. Tập phân chia chuẩn gồm \textbf{175.341 dòng huấn luyện} và \textbf{82.332 dòng kiểm tra chính thức} (lưu ý tên hai tệp CSV gốc bị đảo nên mã huấn luyện luôn xác định tập train là tệp nhiều dòng hơn).
 
 \begin{table}[!htbp]
-\centering
-\normalsize
-\renewcommand{\arraystretch}{1.35}
+\centering\small
+\renewcommand{\arraystretch}{1.25}
 \setlength{\tabcolsep}{10pt}
-\caption{Kết quả huấn luyện và đánh giá mô hình MLP v4 (\texttt{no\_ttl}, 39 đặc trưng)}
-\label{tab:mlp-v4-metrics}
-\begin{tabular}{lr}
+\caption{Phân bố 10 lớp \texttt{attack\_cat} trên tập Train và Official Test của UNSW-NB15}
+\label{tab:unsw-classes}
+\begin{tabular}{lrrrr}
 \toprule
-\textbf{Hạng mục / Chỉ số} & \textbf{Giá trị} \\
+\textbf{Lớp (\texttt{attack\_cat})} & \textbf{Train} & \textbf{Train (\%)} & \textbf{Test} & \textbf{Test (\%)} \\
 \midrule
-Số đặc trưng đầu vào gốc (\texttt{no\_ttl}) & 39 \\
-Số chiều sau tiền xử lý (\texttt{in\_dim}) & 150 \\
-Số lớp phân loại (\texttt{attack\_cat}) & 10 \\
-Hệ số hiệu chỉnh logit tối ưu ($\tau$) & 0,45 \\
-Grouped Validation Macro-F1 (trước Logit Adjustment -- CE) & 0,5190 \\
-Grouped Validation Macro-F1 (sau Logit Adjustment -- MLP v4) & \textbf{0,5678} \\
-Official Test Macro-F1 (82.332 dòng) & 0,4358 \\
-Official Test Balanced Accuracy & 0,5324 \\
-Official Test Accuracy & 0,6827 \\
-Official Test Weighted-F1 & 0,7247 \\
-Thời gian huấn luyện (CPU 12 luồng) & 82,6 giây \\
+Normal         & 56.000 & 31,94 & 37.000 & 44,94 \\
+Generic        & 40.000 & 22,81 & 18.871 & 22,92 \\
+Exploits       & 33.393 & 19,04 & 11.132 & 13,52 \\
+Fuzzers        & 18.184 & 10,37 & 6.062  & 7,36  \\
+DoS            & 12.264 & 6,99  & 4.089  & 4,97  \\
+Reconnaissance & 10.491 & 5,98  & 3.496  & 4,25  \\
+Analysis       & 2.000  & 1,14  & 677    & 0,82  \\
+Backdoor       & 1.746  & 1,00  & 583    & 0,71  \\
+Shellcode      & 1.133  & 0,65  & 378    & 0,46  \\
+Worms          & 130    & 0,07  & 44     & 0,05  \\
+\midrule
+\textbf{Tổng cộng} & \textbf{175.341} & \textbf{100,00} & \textbf{82.332} & \textbf{100,00} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Kết quả cho thấy Post-hoc Logit Adjustment với $\tau=0{,}45$ cải thiện trực tiếp Grouped Validation Macro-F1 thêm \textbf{+0,0488} (từ 0,5190 lên 0,5678) mà không cần huấn luyện lại mạng. Khi triển khai trên luồng trực tiếp, một lần suy luận theo lô trên tối đa 1.000 kết nối chỉ mất vài chục mili-giây trên CPU, đáp ứng tốt chu kỳ làm mới 2 giây của giao diện HTML.
+Bảng~\ref{tab:unsw-classes} và Hình~\ref{fig:unsw-dist} cho thấy hai đặc trưng thách thức lớn của UNSW-NB15:
+\begin{enumerate}
+    \item \textbf{Mất cân bằng lớp cực đoan:} Lớp \texttt{Normal} có 56.000 mẫu trong khi \texttt{Worms} chỉ có 130 mẫu (tỷ lệ chênh lệch $430{,}77:1$), kéo theo các lớp hiếm như \texttt{Analysis}, \texttt{Backdoor}, \texttt{Shellcode} dễ bị mô hình bỏ qua nếu chỉ tối ưu Accuracy.
+    \item \textbf{Độ lệch phân bố giữa Train và Test:} Tỷ trọng \texttt{Normal} tăng từ 31,94\% trên Train lên 44,94\% trên Test, trong khi \texttt{Exploits} giảm từ 19,04\% xuống 13,52\%. Do đó, \textbf{Macro-F1} được chọn làm tiêu chí chính để đánh giá đồng đều cả 10 lớp.
+\end{enumerate}
 
-\section{Bộ luật cửa sổ trượt Zeek và cơ chế cảnh báo hợp nhất}
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    ymode=log,
+    log origin=infty,
+    bar width=6pt,
+    width=0.96\linewidth,
+    height=6.8cm,
+    ylabel={Số lượng mẫu (thang log)},
+    symbolic x coords={Normal,Generic,Exploits,Fuzzers,DoS,Recon,Analysis,Backdoor,Shellcode,Worms},
+    xtick=data,
+    x tick label style={rotate=30,anchor=east,font=\footnotesize},
+    ymin=20, ymax=120000,
+    ymajorgrids=true,
+    grid style=dashed,
+    legend style={at={(0.98,0.96)},anchor=north east,font=\footnotesize},
+]
+\addplot[fill=blue!55!white,draw=blue!70!black] coordinates {
+    (Normal,56000) (Generic,40000) (Exploits,33393) (Fuzzers,18184) (DoS,12264)
+    (Recon,10491) (Analysis,2000) (Backdoor,1746) (Shellcode,1133) (Worms,130)
+};
+\addplot[fill=orange!65!white,draw=orange!80!black] coordinates {
+    (Normal,37000) (Generic,18871) (Exploits,11132) (Fuzzers,6062) (DoS,4089)
+    (Recon,3496) (Analysis,677) (Backdoor,583) (Shellcode,378) (Worms,44)
+};
+\legend{Train (175.341), Official Test (82.332)}
+\end{axis}
+\end{tikzpicture}
+\caption{Phân bố 10 lớp \texttt{attack\_cat} trên tập Train và Official Test của UNSW-NB15 (trục tung thang log).}
+\label{fig:unsw-dist}
+\end{figure}
 
-Bên cạnh dự đoán 10 lớp từ MLP v4, SentinelNet duy trì bộ luật hành vi theo địa chỉ IP nguồn trên cửa sổ trượt thời gian $W_t = 60$ giây (\texttt{configs/rules.json}, \texttt{sentinelnet/rule\_engine.py}). Một luật chỉ được kích hoạt khi IP nguồn có tối thiểu \texttt{min\_samples = 10} kết nối trong cửa sổ 60 giây gần nhất:
+\section{Tiền xử lý chống rò rỉ dữ liệu và kiến trúc MLP v4 (\texttt{no\_ttl})}
+
+Trọng số AI trong SentinelNet được xây dựng theo đúng thiết kế \textbf{MLP v4} từ notebook \ghlink{https://github.com/luongvanhungnet/ML_20261/blob/main/MLP/unsw_nb15_mlp_v4_fair_colab.ipynb}{\texttt{unsw\_nb15\_mlp\_v4\_fair\_colab.ipynb}} của dự án \texttt{ML\_20261} \citep{ML20261Repo}. Phiên bản v4 khắc phục đồng thời ba nhược điểm của các phiên bản MLP v1--v3 trước đây:
+
+\begin{enumerate}
+    \item \textbf{Chống rò rỉ dòng trùng bằng \texttt{StratifiedGroupKFold}:} Tập huấn luyện UNSW-NB15 chứa tới 74.301 dòng có vector đặc trưng lặp lại. Thay vì chia ngẫu nhiên \texttt{train\_test\_split}, MLP v4 băm toàn bộ vector 39 đặc trưng thành nhóm (\texttt{groups = hash\_pandas\_object}) và chia 5 fold có phân tầng theo nhóm (\texttt{seed = 42}). Kiểm tra xác nhận độ giao nhóm giữa tập huấn luyện (140.960 dòng) và tập kiểm chứng (34.381 dòng) bằng \textbf{0}.
+    \item \textbf{Loại bỏ 3 cột TTL (\texttt{no\_ttl} -- 39 đặc trưng):} Bỏ \texttt{sttl}, \texttt{dttl}, \texttt{ct\_state\_ttl} để mô hình không học đường tắt bám cấu hình mạng giả lập và tương thích trực tiếp với trường dữ liệu có trong Zeek \texttt{conn.log}.
+    \item \textbf{Chuẩn hóa phân phối chỉ fit trên tập Train:} Bộ tiền xử lý \texttt{ColumnTransformer} (lưu tại \texttt{artifacts/mlp\_v4/preprocessor\_v4\_no\_ttl.joblib}) gồm hai nhánh:
+    \begin{itemize}
+        \item \textit{36 biến số:} \texttt{SimpleImputer(strategy="median")} $\longrightarrow$ \texttt{QuantileTransformer(n\_quantiles=1000, output\_distribution="normal", random\_state=42)} đưa mọi biến lệch phải mạnh về phân phối chuẩn.
+        \item \textit{3 biến danh mục (\texttt{proto}, \texttt{service}, \texttt{state}):} \texttt{SimpleImputer(strategy="most\_frequent")} $\longrightarrow$ \texttt{OneHotEncoder(handle\_unknown="ignore", min\_frequency=0.0005)}.
+    \end{itemize}
+    Sau biến đổi, vector đầu vào của mạng nơ-ron có đúng \textbf{150 chiều} (\texttt{in\_dim = 150}).
+\end{enumerate}
+
+Kiến trúc mạng \texttt{TabularMLP} (Hình~\ref{fig:mlp-arch}) gồm 3 tầng ẩn liên kết đầy đủ với kích thước $(256, 128, 64)$, sử dụng chuẩn hóa theo lô \texttt{BatchNorm1d}, hàm kích hoạt phi tuyến $\operatorname{ReLU}(z)=\max(0,z)$ và \texttt{Dropout(0.25)} chống quá khớp. Tại tầng ẩn thứ $\ell$, phép lan truyền thuận được biểu diễn như sau:
+\[
+\mathbf{z}^{(\ell)} = \operatorname{BatchNorm}\!\left(\mathbf{W}^{(\ell)}\mathbf{h}^{(\ell-1)} + \mathbf{b}^{(\ell)}\right),
+\qquad
+\mathbf{h}^{(\ell)} = \operatorname{Dropout}_{0.25}\!\left(\operatorname{ReLU}\!\left(\mathbf{z}^{(\ell)}\right)\right).
+\]
+Mạng được huấn luyện bằng lan truyền ngược \citep{Rumelhart1986BP} với hàm mất mát Cross-Entropy chuẩn, bộ tối ưu \texttt{AdamW} \citep{KingmaBa2015Adam} ($\text{lr}=10^{-3}$, $\text{weight\_decay}=10^{-3}$), lịch giảm tốc độ học \texttt{ReduceLROnPlateau} (factor $=0{,}5$, patience $=3$), kích thước lô 512 và dừng sớm sau 10 epoch không cải thiện Grouped Validation Macro-F1.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  layer/.style={draw=blue!65!black,fill=blue!5,rounded corners=2pt,align=center,minimum width=2.0cm,minimum height=1.8cm,font=\footnotesize},
+  adj/.style={draw=orange!80!black,fill=orange!8,rounded corners=2pt,align=center,minimum width=2.2cm,minimum height=1.8cm,font=\footnotesize},
+  arr/.style={-{Stealth[length=2mm]},thick,draw=blue!65!black},
+  node distance=4.5mm
+]
+\node[layer,minimum width=1.6cm] (in) {\textbf{Input}\\39 cột\\$\downarrow$\\150 chiều};
+\node[layer,right=of in] (h1) {\textbf{Khối ẩn 1}\\Linear(256)\\BatchNorm\\ReLU\\Drop(0.25)};
+\node[layer,right=of h1] (h2) {\textbf{Khối ẩn 2}\\Linear(128)\\BatchNorm\\ReLU\\Drop(0.25)};
+\node[layer,right=of h2] (h3) {\textbf{Khối ẩn 3}\\Linear(64)\\BatchNorm\\ReLU\\Drop(0.25)};
+\node[layer,right=of h3,minimum width=1.6cm] (out) {\textbf{Logits}\\Linear(10)\\$\mathbf{z}\in\mathbb{R}^{10}$};
+\node[adj,right=of out] (la) {\textbf{Logit Adj.}\\$\mathbf{z}'=\mathbf{z}-\tau\log\boldsymbol{\pi}$\\$\tau=0{,}45$\\Softmax $\to \hat{y}$};
+
+\draw[arr] (in)--(h1);
+\draw[arr] (h1)--(h2);
+\draw[arr] (h2)--(h3);
+\draw[arr] (h3)--(out);
+\draw[arr,orange!80!black] (out)--(la);
+\end{tikzpicture}
+\caption{Kiến trúc mạng \texttt{TabularMLP(150, 256, 128, 64, 10)} kết hợp tầng Post-hoc Logit Adjustment trong MLP v4.}
+\label{fig:mlp-arch}
+\end{figure}
+
+\section{Hiệu chỉnh logit hậu nghiệm (Post-hoc Logit Adjustment)}
+
+Thực nghiệm trong \texttt{ML\_20261} chỉ ra rằng việc dùng trọng số lớp quá gắt hoặc Focal Loss ngay trong hàm mất mát huấn luyện thường làm giảm độ chính xác trên tập kiểm tra do kéo lệch biểu diễn đặc trưng của lớp đông \texttt{Normal}. MLP v4 khắc phục bằng phương pháp \textit{Post-hoc Logit Adjustment} \citep{Menon2021LogitAdjustment}: giữ nguyên biểu diễn sạch học từ Cross-Entropy chuẩn, sau đó trừ đi độ lệch tỷ lệ với log xác suất tiên nghiệm $\log \pi_k$ của từng lớp trên tập huấn luyện:
+\[
+z'_k(\mathbf{x}) = z_k(\mathbf{x}) - \tau \log \pi_k,
+\qquad
+\pi_k = \frac{n_k}{\sum_{j=1}^{10} n_j},
+\qquad
+\hat{p}_k(\mathbf{x}) = \frac{\exp\!\left(z'_k(\mathbf{x})\right)}{\sum_{j=1}^{10} \exp\!\left(z'_j(\mathbf{x})\right)},
+\]
+trong đó $\tau \in [0;\, 0{,}8]$ được dò lưới 33 giá trị trên tập Grouped Validation nhằm tối đa hóa Macro-F1 mà tuyệt đối không chạm tới tập Test. Nhờ đó, các lớp hiếm có $\log \pi_k$ âm lớn nhận được phần bù dương hợp lý trong không gian logit, giúp cân bằng lại xác suất dự đoán giữa 10 lớp.
+
+\section{Kết quả huấn luyện và đánh giá MLP v4}
+
+Tái lập huấn luyện MLP v4 trên máy chủ \texttt{dev-server} (AMD Ryzen 5 5600GT, 12 luồng CPU) hoàn tất trong \textbf{82,6 giây}: hàm mất mát huấn luyện giảm đều từ \texttt{0,8008} (epoch 1) xuống \texttt{0,4638} (epoch 40), Grouped Validation Macro-F1 đạt đỉnh \texttt{0,5190} tại epoch 32 và dừng sớm tại epoch 42 (Hình~\ref{fig:train-curve}). Khi áp dụng Post-hoc Logit Adjustment trên tập Grouped Validation, hệ số tối ưu tìm được là $\tau = 0{,}45$, đẩy Grouped Validation Macro-F1 từ \texttt{0,5190} lên \textbf{0,5678} (\textbf{+0,0488}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.92\linewidth,
+    height=6.2cm,
+    xlabel={Epoch},
+    ylabel={Giá trị},
+    xmin=1, xmax=42,
+    ymin=0.35, ymax=0.85,
+    ymajorgrids=true,
+    xmajorgrids=true,
+    grid style=dashed,
+    legend style={at={(0.98,0.96)},anchor=north east,font=\footnotesize},
+]
+\addplot[color=red!75!black,thick,mark=*,mark size=1.4pt] coordinates {
+    (1,0.8008) (2,0.5886) (3,0.5560) (4,0.5389) (5,0.5298)
+    (7,0.5161) (8,0.5118) (10,0.5048) (13,0.4885) (14,0.4861)
+    (15,0.4838) (20,0.4767) (21,0.4750) (23,0.4727) (24,0.4737)
+    (25,0.4723) (30,0.4672) (32,0.4672) (35,0.4662) (40,0.4638)
+};
+\addplot[color=blue!75!black,thick,mark=square*,mark size=1.4pt] coordinates {
+    (1,0.3886) (2,0.4052) (3,0.4448) (4,0.4577) (5,0.4725)
+    (7,0.4760) (8,0.4849) (10,0.4787) (13,0.4892) (14,0.4976)
+    (15,0.5037) (20,0.4962) (21,0.5082) (23,0.5134) (24,0.5168)
+    (25,0.5140) (30,0.5167) (32,0.5190) (35,0.5183) (40,0.5180)
+};
+\addplot[color=green!55!black,very thick,dashed] coordinates {(1,0.5678) (42,0.5678)};
+\legend{Train Cross-Entropy Loss, Grouped Val Macro-F1 (CE), Val Macro-F1 sau Logit Adj. ($\tau=0{,}45$)}
+\end{axis}
+\end{tikzpicture}
+\caption{Đường cong hội tụ huấn luyện MLP v4 (\texttt{no\_ttl}, 39 đặc trưng) qua 42 epoch và mức cải thiện từ Post-hoc Logit Adjustment.}
+\label{fig:train-curve}
+\end{figure}
+
+Bảng~\ref{tab:mlp-v4-metrics} và Hình~\ref{fig:mlp-metrics-bar} tổng hợp đầy đủ các chỉ số của MLP v4 được lưu tại \texttt{artifacts/mlp\_v4/metrics.json}.
 
 \begin{table}[!htbp]
 \centering\small
-\caption{Cấu hình bộ luật cửa sổ trượt theo IP nguồn trong \texttt{configs/rules.json}}
-\label{tab:zeek-rules}
-\begin{tabularx}{\linewidth}{@{}lYc@{}}
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{10pt}
+\caption{Tổng hợp thông số và kết quả đánh giá mô hình MLP v4 (\texttt{no\_ttl}, 39 đặc trưng)}
+\label{tab:mlp-v4-metrics}
+\begin{tabular}{lr}
 \toprule
-\textbf{Mã luật} & \textbf{Ý nghĩa phát hiện} & \textbf{Ngưỡng kích hoạt} \\
+\textbf{Hạng mục / Thước đo} & \textbf{Giá trị thực nghiệm} \\
 \midrule
-\texttt{HIGH\_CONNECTION\_RATE} & Đột biến tổng số kết nối từ cùng IP nguồn trong 60 giây. & $\ge 100$ kết nối \\
-\texttt{DISTINCT\_DESTINATION\_PORTS} & Quét nhiều cổng đích khác nhau từ cùng IP nguồn trong 60 giây. & $\ge 20$ cổng đích \\
-\texttt{HIGH\_FAILURE\_RATE} & Tỷ lệ kết nối rơi vào trạng thái lỗi (\texttt{S0}, \texttt{REJ}, \texttt{RSTOS0}, \texttt{RSTRH}, \texttt{SH}, \texttt{SHR}). & $\ge 0{,}60$ \\
+Tập đặc trưng đầu vào (\texttt{no\_ttl}, bỏ \texttt{sttl}, \texttt{dttl}, \texttt{ct\_state\_ttl}) & 39 cột \\
+Số chiều đầu vào sau \texttt{ColumnTransformer} (\texttt{in\_dim}) & 150 \\
+Kiến trúc mạng & \texttt{TabularMLP(150, 256, 128, 64, 10)} \\
+Hệ số hiệu chỉnh logit tối ưu trên Grouped Validation ($\tau$) & 0,45 \\
+Grouped Validation Macro-F1 (trước Logit Adjustment -- CE) & 0,5190 \\
+Grouped Validation Macro-F1 (sau Logit Adjustment -- MLP v4) & \textbf{0,5678} (+0,0488) \\
+Official Test Macro-F1 (82.332 dòng) & 0,4358 \\
+Official Test Balanced Accuracy & 0,5324 \\
+Official Test Accuracy & 0,6827 \\
+Official Test Weighted-F1 & 0,7247 \\
+Thời gian huấn luyện (CPU 12 luồng, dừng sớm epoch 42) & 82,6 giây \\
+Dung lượng trọng số (\texttt{.pt}) + bộ tiền xử lý (\texttt{.joblib}) & 330 KiB + 298 KiB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=22pt,
+    width=0.92\linewidth,
+    height=5.6cm,
+    ylabel={Điểm số (0 -- 1)},
+    symbolic x coords={Val M-F1 (CE),Val M-F1 (v4),Test M-F1,Test Bal-Acc,Test Acc,Test W-F1},
+    xtick=data,
+    x tick label style={rotate=18,anchor=east,font=\footnotesize},
+    ymin=0, ymax=0.88,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    nodes near coords align={vertical},
+    every node near coord/.append style={font=\footnotesize\bfseries},
+]
+\addplot[fill=blue!55!white,draw=blue!75!black] coordinates {
+    (Val M-F1 (CE),0.5190)
+    (Val M-F1 (v4),0.5678)
+    (Test M-F1,0.4358)
+    (Test Bal-Acc,0.5324)
+    (Test Acc,0.6827)
+    (Test W-F1,0.7247)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Tổng quan các chỉ số đánh giá của mô hình MLP v4 (\texttt{no\_ttl}, $\tau=0{,}45$) trên Grouped Validation và Official Test.}
+\label{fig:mlp-metrics-bar}
+\end{figure}
+
+\section{Bộ luật cửa sổ trượt Zeek và cơ chế cảnh báo hợp nhất}
+
+Song song với MLP v4 (phân loại ở cấp từng kết nối kèm ngữ cảnh 100 luồng), SentinelNet duy trì bộ luật hành vi theo địa chỉ IP nguồn trên cửa sổ trượt thời gian $W_t = 60$ giây (\texttt{configs/rules.json}, \texttt{sentinelnet/rule\_engine.py}). Với mỗi nguồn $s$, cấu trúc \texttt{\_SourceWindow} cập nhật trong độ phức tạp $O(1)$ tổng số kết nối $N_s(t)$, tập đếm số cổng đích phân biệt $P_s(t)$ và số kết nối rơi vào tập trạng thái lỗi $F_s(t)$ khi đẩy kết nối mới vào và loại bỏ các kết nối cũ quá 60 giây.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Các luật phát hiện hành vi theo cửa sổ trượt trong \texttt{configs/rules.json}}
+\label{tab:zeek-rules}
+\begin{tabularx}{\linewidth}{@{}lYcc@{}}
+\toprule
+\textbf{Mã luật (\texttt{rule\_id})} & \textbf{Hành vi mục tiêu} & \textbf{Điều kiện kích hoạt} & \textbf{Cửa sổ / Mẫu tối thiểu} \\
+\midrule
+\texttt{HIGH\_CONNECTION\_RATE} & Đột biến lưu lượng, flood kết nối từ một IP nguồn. & $N_s(t) \ge 100$ & 60s / $N_s \ge 10$ \\
+\texttt{DISTINCT\_DESTINATION\_PORTS} & Quét cổng ngang/dọc từ một IP nguồn. & $|P_s(t)| \ge 20$ & 60s / $N_s \ge 10$ \\
+\texttt{HIGH\_FAILURE\_RATE} & Tỷ lệ kết nối thất bại cao (\texttt{S0, REJ, RSTOS0, RSTRH, SH, SHR}). & $F_s(t)/N_s(t) \ge 0{,}60$ & 60s / $N_s \ge 10$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Điểm luật của mỗi kết nối được tính bằng tỷ lệ số luật khớp trên tổng số 3 luật ($\texttt{rule\_score} \in \{0,\, 1/3,\, 2/3,\, 1\}$). Trạng thái cảnh báo tổng hợp hiển thị trên giao diện được xác định bằng phép hợp:
+Điểm luật được chuẩn hóa về đoạn $[0, 1]$ theo công thức $\texttt{rule\_score} = |\text{matched\_rules}| / 3$. Một kết nối được gắn cờ cảnh báo hợp nhất khi ít nhất một trong hai nhánh phát hiện bất thường:
 \[
 \texttt{alert} = \mathbf{1}\!\left(\hat{y}_{\text{MLP v4}} \neq \texttt{Normal}\right) \;\lor\; \mathbf{1}\!\left(|\text{matched\_rules}| > 0\right).
 \]
-Cách kết hợp này đảm bảo mọi lưu lượng bị mô hình AI phân loại vào 9 lớp tấn công (\texttt{Analysis}, \texttt{Backdoor}, \texttt{DoS}, \texttt{Exploits}, \texttt{Fuzzers}, \texttt{Generic}, \texttt{Reconnaissance}, \texttt{Shellcode}, \texttt{Worms}) hoặc vi phạm ngưỡng hành vi quét/đột biến theo thời gian thực đều được đánh dấu rõ ràng kèm bằng chứng cụ thể.
+Mọi cảnh báo đều đính kèm bằng chứng minh bạch: tên lớp tấn công dự đoán, độ tin cậy, phân bố xác suất đầy đủ của 10 lớp và giá trị thực tế so với ngưỡng của từng luật khớp.
 
 % ==========================================
 % CHƯƠNG 4
 % ==========================================
 
-\chapter{Triển khai giao diện HTML qua SSH và kiểm thử hệ thống}
-\label{chap:deploy}
+\chapter{Thiết kế máy chủ HTML nội bộ và giao diện giám sát qua SSH}
+\label{chap:web}
 
-\section{Thiết kế máy chủ HTML nội bộ và giao thức đường hầm SSH}
+\section{Kiến trúc máy chủ nội bộ và luồng tương tác qua đường hầm SSH}
 
-Thay vì mở công khai cổng web ra mạng ngoài, máy chủ giao diện (\texttt{app/server.py}) sử dụng \texttt{ThreadingHTTPServer} của thư viện chuẩn Python và mặc định chỉ lắng nghe trên địa chỉ loopback \texttt{127.0.0.1:8585}. Máy chủ cung cấp ba điểm cuối HTTP gọn nhẹ:
-\begin{itemize}
-    \item \texttt{GET /}: Trả về trang đơn \texttt{app/index.html} không phụ thuộc thư viện JavaScript bên ngoài.
-    \item \texttt{GET /api/live}: Gọi \texttt{LiveZeekMonitor.refresh()} để đọc các dòng mới trong \texttt{conn.log}, chấm điểm khi có bản ghi mới và trả về JSON gồm trạng thái thu thập, thông tin mô hình MLP v4, các chỉ số tổng hợp, lệnh Zeek/SSH đang dùng và danh sách kết nối (mới nhất ở trên).
-    \item \texttt{GET /api/health}: Trả về trạng thái hoạt động và số cổng UI đang dùng.
-\end{itemize}
+Để đảm bảo an toàn triển khai trên máy chủ từ xa mà không cần mở cổng công khai trên tường lửa hay cấu hình chứng chỉ TLS phức tạp, SentinelNet dùng máy chủ HTTP đa luồng \texttt{DashboardServer} (kế thừa \texttt{http.server.ThreadingHTTPServer}) trong \texttt{app/server.py}, mặc định chỉ lắng nghe trên giao diện loopback \texttt{127.0.0.1:8585}.
 
-Trên trình duyệt, trang HTML tự động gọi \texttt{/api/live} mỗi 2 giây và hiển thị:
-\begin{itemize}
-    \item \textbf{Thanh trạng thái và thẻ KPI:} Tổng số kết nối Zeek đang theo dõi, số cảnh báo tổng hợp (tách riêng cảnh báo từ MLP v4 và luật Zeek), số bản ghi thuộc cổng HTML đã bị bỏ qua và phân bố số lượng theo 10 lớp.
-    \item \textbf{Khung lệnh vận hành đồng bộ:} Hiển thị trực tiếp lệnh chạy Zeek (kèm bộ lọc BPF loại trừ cổng HTML) và lệnh mở đường hầm SSH tới \texttt{dev-server-4g}.
-    \item \textbf{Bảng kết nối trực tiếp có bộ lọc:} Cho phép tìm kiếm tức thời theo IP, cổng, dịch vụ hoặc tên lớp MLP, lọc riêng các dòng có cảnh báo và mở chi tiết phân bố xác suất của đủ 10 lớp cho từng kết nối.
-\end{itemize}
+Người giám sát từ máy cá nhân thiết lập chuyển tiếp cổng cục bộ qua SSH (\textit{SSH Local Port Forwarding}):
+\begin{quote}\small\ttfamily
+ssh -N -L 8585:127.0.0.1:8585 dev-server-4g
+\end{quote}
+Toàn bộ lưu lượng HTTP giữa trình duyệt máy cá nhân và máy chủ SentinelNet được mã hóa hoàn toàn bên trong phiên SSH. Hình~\ref{fig:seq-diagram} mô tả chuỗi tương tác giữa các thành phần trong một chu kỳ làm mới 2 giây.
 
 \begin{figure}[!htbp]
 \centering
-\reportimage[width=0.95\linewidth,height=0.5\textheight,keepaspectratio]{dashboard_live.png}
-\caption{Giao diện HTML trực tiếp của SentinelNet truy cập qua đường hầm SSH tại \texttt{http://127.0.0.1:8585/}. (Ảnh chụp màn hình có thể bổ sung vào thư mục \texttt{figures/dashboard\_live.png}).}
-\label{fig:dashboard}
+\begin{tikzpicture}[
+  actor/.style={draw=blue!65!black,fill=blue!5,rounded corners=2pt,minimum width=2.2cm,minimum height=0.8cm,align=center,font=\footnotesize\bfseries},
+  msg/.style={-{Stealth[length=2mm]},thick,draw=blue!70!black},
+  ret/.style={-{Stealth[length=2mm]},thick,dashed,draw=black!65},
+]
+\node[actor] (br) at (0,0) {Trình duyệt\\(127.0.0.1:8585)};
+\node[actor] (ssh) at (3.2,0) {Đường hầm SSH\\(dev-server-4g)};
+\node[actor] (srv) at (6.4,0) {DashboardServer\\(app/server.py)};
+\node[actor] (mon) at (9.8,0) {LiveZeekMonitor\\+ MLP v4};
+\node[actor] (log) at (13.0,0) {Zeek\\conn.log};
+
+\foreach \x in {0,3.2,6.4,9.8,13.0} {
+  \draw[dashed,gray] (\x,-0.45) -- (\x,-6.3);
+}
+
+\draw[msg] (0,-1.1) -- node[above,font=\scriptsize]{GET / (tải giao diện)} (3.2,-1.1);
+\draw[msg] (3.2,-1.3) -- node[above,font=\scriptsize]{chuyển tiếp 127.0.0.1:8585} (6.4,-1.3);
+\draw[ret] (6.4,-1.8) -- node[above,font=\scriptsize]{200 OK (app/index.html)} (0,-1.8);
+
+\draw[msg] (0,-2.7) -- node[above,font=\scriptsize]{Mỗi 2s: GET /api/live} (3.2,-2.7);
+\draw[msg] (3.2,-2.9) -- (6.4,-2.9);
+\draw[msg] (6.4,-3.2) -- node[above,font=\scriptsize]{monitor.refresh()} (9.8,-3.2);
+\draw[msg] (9.8,-3.6) -- node[above,font=\scriptsize]{đọc từ offset} (13.0,-3.6);
+\draw[ret] (13.0,-4.2) -- node[above,font=\scriptsize]{dòng JSON mới} (9.8,-4.2);
+\node[draw=orange!70!black,fill=orange!8,rounded corners=2pt,font=\scriptsize,align=center] at (9.8,-4.95) {Lọc port 8585\\Chấm MLP v4 + Luật};
+\draw[ret] (9.8,-5.6) -- node[above,font=\scriptsize]{JSON snapshot} (6.4,-5.6);
+\draw[ret] (6.4,-6.0) -- node[above,font=\scriptsize]{200 OK (no-store) $\to$ cập nhật bảng} (0,-6.0);
+\end{tikzpicture}
+\caption{Sơ đồ tuần tự luồng cập nhật dữ liệu trực tiếp qua đường hầm SSH của SentinelNet.}
+\label{fig:seq-diagram}
 \end{figure}
 
-\section{Quy trình vận hành thực tế trên \texttt{dev-server-4g}}
+\section{Đặc tả API nội bộ và cấu trúc dữ liệu JSON}
 
-Toàn bộ luồng vận hành chỉ gồm 3 bước tách biệt, không cần bất kỳ công cụ trung gian nào khác:
-
-\begin{enumerate}[label=\textbf{Bước \arabic*.},leftmargin=*]
-    \item \textbf{Khởi chạy Zeek trên \texttt{dev-server-4g}} (loại trừ cổng HTML \texttt{8585}):
-    \begin{quote}\small\ttfamily
-    ./scripts/start\_zeek.sh
-    \end{quote}
-    Lệnh tương đương sinh tự động khi đang kết nối SSH trên \texttt{tailscale0}:
-    \begin{quote}\small\ttfamily
-    sudo /opt/zeek/bin/zeek -i tailscale0 -f 'host <client\_ip> and host <server\_ip> and not port 8585' zeek/json-logs.zeek
-    \end{quote}
-
-    \item \textbf{Khởi chạy máy chủ HTML trên cổng riêng \texttt{8585} của \texttt{dev-server-4g}:}
-    \begin{quote}\small\ttfamily
-    .venv-mlp/bin/python -m sentinelnet serve --host 127.0.0.1 --port 8585 --conn-log runtime/zeek/conn.log
-    \end{quote}
-
-    \item \textbf{Mở đường hầm SSH từ máy cá nhân và xem trang HTML:}
-    \begin{quote}\small\ttfamily
-    ssh -N -L 8585:127.0.0.1:8585 dev-server-4g
-    \end{quote}
-    Sau đó mở trình duyệt tại \texttt{http://127.0.0.1:8585/}. Ngoài ra, CLI hỗ trợ in nhanh lệnh cấu hình bằng \texttt{python -m sentinelnet zeek-cmd} và kiểm tra nhanh tệp log bằng \texttt{python -m sentinelnet inspect <conn.log>}.
-\end{enumerate}
-
-\section{Kết quả kiểm thử tự động}
-
-Hệ thống được xác minh bằng bộ kiểm thử tự động \texttt{unittest} chạy trên môi trường \texttt{.venv-mlp} (Python 3.12, PyTorch 2.16, scikit-learn 1.6.1). Toàn bộ \textbf{19/19 ca kiểm thử đều đạt (OK) trong 1,086 giây}, chi tiết như Bảng~\ref{tab:tests}.
+Máy chủ \texttt{app/server.py} cung cấp ba tuyến HTTP với tiêu đề \texttt{Cache-Control: no-store} để trình duyệt luôn nhận trạng thái mới nhất:
+\begin{itemize}
+    \item \texttt{GET /} và \texttt{GET /index.html}: Đọc trực tiếp tệp \texttt{app/index.html} từ đĩa và trả về mã 200 với \texttt{Content-Type: text/html; charset=utf-8}.
+    \item \texttt{GET /api/live}: Trả về JSON snapshot toàn diện của hệ thống (chi tiết các trường trong Bảng~\ref{tab:api-schema}).
+    \item \texttt{GET /api/health}: Trả về \texttt{\{"status": "ok", "ui\_port": 8585\}} phục vụ kiểm tra trạng thái sống của dịch vụ.
+\end{itemize}
 
 \begin{table}[!htbp]
 \centering\small
-\caption{Tổng hợp kết quả kiểm thử tự động toàn dự án}
-\label{tab:tests}
-\begin{tabularx}{\linewidth}{@{}lcYc@{}}
+\caption{Cấu trúc phản hồi JSON của điểm cuối \texttt{GET /api/live}}
+\label{tab:api-schema}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
 \toprule
-\textbf{Tệp kiểm thử} & \textbf{Số ca} & \textbf{Nội dung xác minh} & \textbf{Kết quả} \\
+\textbf{Khóa cấp 1} & \textbf{Nội dung và vai trò hiển thị trên giao diện} \\
 \midrule
-\texttt{tests/test\_zeek\_log.py} & 3 & Chuẩn hóa đồng nhất JSON/TSV, lọc dòng hỏng, giữ trường mở rộng (\texttt{orig\_ip\_bytes}, \texttt{missed\_bytes}, \texttt{history}). & Đạt \\
-\texttt{tests/test\_rule\_engine.py} & 10 & Nạp cấu hình luật, hết hạn cửa sổ 60s, cô lập theo IP nguồn, ngưỡng \texttt{min\_samples} và thứ tự tie-break theo UID. & Đạt \\
-\texttt{tests/test\_mlp\_v4.py} & 2 & Trích xuất đúng 39 cột \texttt{no\_ttl} (không có TTL), nạp trọng số thật MLP v4 và tổng xác suất 10 lớp bằng 1. & Đạt \\
-\texttt{tests/test\_live\_monitor.py} & 3 & Sinh bộ lọc BPF \texttt{not port 8585}, đọc \texttt{\$SSH\_CONNECTION}, đọc tăng dần \texttt{conn.log} và bỏ qua bản ghi chạm cổng UI. & Đạt \\
-\texttt{tests/test\_web\_server.py} & 1 & Khởi chạy \texttt{DashboardServer}, kiểm tra phản hồi HTTP 200 của \texttt{/} (HTML) và \texttt{/api/live} (JSON). & Đạt \\
-\midrule
-\textbf{Tổng cộng} & \textbf{19} & Chạy bằng \texttt{.venv-mlp/bin/python -m unittest discover -s tests -v} & \textbf{19/19 Đạt} \\
+\texttt{status}, \texttt{error}, \texttt{updated\_at} & Trạng thái đọc log (\texttt{active}, \texttt{waiting\_file}, \texttt{waiting\_records}, \texttt{error}), thông báo lỗi (nếu có) và mốc thời gian cập nhật gần nhất. \\
+\texttt{capture} & Chứa \texttt{ssh\_host}, \texttt{interface}, \texttt{ui\_port}, \texttt{exclude\_port}, đường dẫn \texttt{conn\_log}, chuỗi \texttt{bpf\_filter}, lệnh \texttt{zeek\_command} và lệnh \texttt{ssh\_tunnel\_command}. \\
+\texttt{model} & Tên thực nghiệm MLP v4 (\texttt{experiment}), số đặc trưng (`39`), danh sách 10 lớp (\texttt{classes}) và hệ số $\tau$ (`0.45`). \\
+\texttt{summary} & Tổng số kết nối đang theo dõi, tổng cảnh báo, số cảnh báo riêng của MLP v4 và luật Zeek, số bản ghi bị bỏ qua do chạm cổng UI (\texttt{ignored\_ui\_port}), số dòng hỏng (\texttt{rejected\_lines}) và từ điển \texttt{class\_counts}. \\
+\texttt{connections} & Mảng các kết nối sắp theo thứ tự mới nhất trước; mỗi phần tử gồm thông tin 5-tuple, \texttt{service}, \texttt{conn\_state}, gói/byte, \texttt{ml\_class}, \texttt{confidence}, phân bố \texttt{probabilities} 10 lớp, \texttt{rule\_score}, \texttt{matched\_rules} và cờ \texttt{alert}. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Đánh giá, giới hạn và hướng phát triển}
+\section{Thiết kế giao diện HTML trực tiếp và cải tiến trải nghiệm}
 
-\textbf{Ưu điểm đạt được:}
+Trang giao diện đơn \texttt{app/index.html} được viết thuần HTML/CSS/JavaScript (không cần đóng gói hay tải CDN ngoài nên hoạt động ổn định trong môi trường mạng cô lập). Giao diện gồm bốn khu vực trực quan:
+\begin{enumerate}
+    \item \textbf{Thanh tiêu đề và trạng thái:} Hiển thị phiên bản mô hình (`v4\_no\_ttl · CE + LogitAdj (39 cols) · $\tau=0.450$`), nhãn xác nhận cổng UI loại trừ khỏi Zeek (`Port HTML :8585`) và đèn trạng thái trực tiếp.
+    \item \textbf{Bốn thẻ KPI tổng quan:} Số kết nối đang theo dõi, số cảnh báo tổng hợp (tách MLP v4 và Luật Zeek), số bản ghi cổng HTML đã bị loại trừ cùng bộ lọc BPF đang áp dụng, và các thẻ chip phân bố 10 lớp.
+    \item \textbf{Khung hướng dẫn lệnh đồng bộ:} In sẵn hai câu lệnh chạy Zeek trên \texttt{dev-server-4g} và lệnh đường hầm SSH tương ứng với cấu hình hiện tại.
+    \item \textbf{Bảng kết nối thời gian thực có bộ lọc:} Hỗ trợ tìm kiếm tức thời theo IP/cổng/dịch vụ/lớp MLP, công tắc \emph{Chỉ hiện cảnh báo}, và nút \textbf{Xem} (\texttt{<details>}) cho phép mở rộng phân bố xác suất của đủ 10 lớp.
+\end{enumerate}
+
+Trong quá trình thử nghiệm thực tế, một vấn đề trải nghiệm phát sinh là chu kỳ cập nhật 2 giây vẽ lại toàn bộ bảng khiến các mục \textbf{Xem} đang mở bị đóng lại đột ngột. Nhóm đã khắc phục triệt để bằng hai kỹ thuật trong \texttt{app/index.html}:
 \begin{itemize}
-    \item Dự án vận hành theo \textbf{một luồng trực tiếp thống nhất}, gọn nhẹ, không còn phụ thuộc Streamlit hay các mô hình/dữ liệu ngoại tuyến dư thừa.
-    \item Tách bạch hoàn toàn lưu lượng hiển thị HTML khỏi lưu lượng được Zeek quét nhờ kết hợp đường hầm SSH trên \texttt{127.0.0.1:8585}, bộ lọc BPF \texttt{not port 8585} và bộ lọc ứng dụng trong \texttt{LiveZeekMonitor}.
-    \item Kế thừa trực tiếp trọng số \textbf{MLP v4 (\texttt{no\_ttl})} tối ưu Macro-F1 bằng Logit Adjustment, đồng thời có lớp bảo vệ bổ sung bằng luật cửa sổ trượt Zeek.
+    \item Duy trì tập hợp \texttt{openDetails = new Set()} lưu \texttt{uid} của các hàng đang mở chi tiết xác suất 10 lớp và khôi phục thuộc tính \texttt{details.open = true} khi vẽ lại.
+    \item Chỉ gọi \texttt{renderTable()} khi khóa thay đổi \texttt{renderKey = "\$\{status\}|\$\{updated\_at\}|\$\{total\_connections\}"} khác chu kỳ trước hoặc khi người dùng thay đổi bộ lọc tìm kiếm.
 \end{itemize}
 
-\textbf{Giới hạn hiện tại và hướng mở rộng:}
+\section{Công cụ sinh lưu lượng thử \texttt{upload\_probe.py} và CLI thống nhất}
+
+Để kiểm chứng luồng thu thập trực tiếp bằng lưu lượng HTTP thật mà không ảnh hưởng tới các dịch vụ khác, dự án đi kèm công cụ nhẹ \texttt{app/upload\_probe.py}: mở một trang web tải tệp thử (giới hạn 2 MiB, đọc luồng và trả về số byte đã nhận mà không lưu nội dung xuống đĩa) trên cổng \texttt{8503} gắn với IP Tailscale \texttt{100.111.201.103}. Vì cổng \texttt{8503} khác cổng HTML \texttt{8585}, mọi lượt gửi tệp đều được Zeek ghi nhận đầy đủ.
+
+Đồng thời, điểm vào dòng lệnh \texttt{sentinelnet/\_\_main\_\_.py} được tinh gọn chỉ còn đúng 3 lệnh cho luồng trực tiếp:
 \begin{itemize}
-    \item \textit{Chênh lệch đặc trưng giữa Zeek \texttt{conn.log} và UNSW-NB15:} 11 trường đặc thù tầng TCP/jitter (như \texttt{sjit}, \texttt{djit}, \texttt{swin}, \texttt{tcprtt}) không có sẵn trong \texttt{conn.log} chuẩn nên hiện dựa vào \texttt{SimpleImputer(median)} của tập huấn luyện. Hướng mở rộng là viết thêm script Zeek tùy biến để trích xuất trực tiếp \texttt{tcprtt}, \texttt{synack}, \texttt{ackdat} và ghép thêm \texttt{http.log}/\texttt{ftp.log}.
-    \item \textit{Độ lệch phân phối dữ liệu:} Mô hình MLP v4 huấn luyện trên UNSW-NB15 (lưu lượng mô phỏng 2015) có thể phát sinh cảnh báo sai trên lưu lượng SSH/Tailscale thực tế; cần thu thập thêm dữ liệu nền từ mạng thật để hiệu chỉnh ngưỡng hoặc tinh chỉnh nhẹ (\textit{fine-tuning}).
-    \item \textit{Phạm vi thụ động:} Hệ thống hiện dừng ở mức phát hiện và cảnh báo (IDS), chưa tích hợp cơ chế ngăn chặn chủ động (IPS) như tự động thêm luật tường lửa.
+    \item \texttt{python -m sentinelnet serve}: Khởi chạy máy chủ HTML nội bộ trên cổng chỉ định.
+    \item \texttt{python -m sentinelnet zeek-cmd}: In câu lệnh chạy Zeek (kèm BPF loại trừ cổng UI) và câu lệnh mở đường hầm SSH.
+    \item \texttt{python -m sentinelnet inspect <conn.log>}: Chấm điểm nhanh một tệp \texttt{conn.log} bằng MLP v4 + luật Zeek ra chuẩn JSON Lines trên thiết bị đầu cuối.
+\end{itemize}
+
+% ==========================================
+% CHƯƠNG 5
+% ==========================================
+
+\chapter{Thực nghiệm vận hành trực tiếp, kiểm thử và phân tích lỗi}
+\label{chap:eval}
+
+\section{Môi trường triển khai và quy trình vận hành thực tế}
+
+Hệ thống được triển khai và kiểm chứng thực tế trên máy chủ Linux \texttt{dev-server} (truy cập qua cấu hình SSH \texttt{dev-server-4g}) kết nối với máy cá nhân Windows (\texttt{hungboy}) qua mạng riêng Tailscale. Thông số môi trường được liệt kê ở Bảng~\ref{tab:env}.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Thông số môi trường triển khai thực nghiệm trên \texttt{dev-server-4g}}
+\label{tab:env}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Cấu hình thực tế} \\
+\midrule
+Máy chủ giám sát (\texttt{dev-server-4g}) & Linux, CPU AMD Ryzen 5 5600GT (12 luồng), giao diện \texttt{tailscale0} (\texttt{100.111.201.103}) và \texttt{enp3s0} (\texttt{192.168.1.226}). \\
+Máy khách kiểm thử (\texttt{hungboy}) & Windows, IP Tailscale \texttt{100.86.230.106}, truy cập trang HTML qua đường hầm SSH và gửi tệp thử tới \texttt{100.111.201.103:8503}. \\
+Bộ phân tích mạng & Zeek cài tại \texttt{/opt/zeek/bin/zeek}, chạy kèm \texttt{zeek/json-logs.zeek}. \\
+Môi trường Python AI & \texttt{.venv-mlp} (Python 3.12, PyTorch 2.16.0+cpu, scikit-learn 1.6.1, pandas, joblib 1.6.0). \\
+Cổng vận hành & Cổng hiển thị HTML (loại trừ khỏi Zeek): \texttt{8585}; cổng tải tệp thử: \texttt{8503}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Quy trình khởi chạy hoàn chỉnh chỉ gồm 3 lệnh độc lập:
+\begin{enumerate}[label=\textbf{Bước \arabic*.},leftmargin=*]
+    \item \textbf{Terminal 1 trên \texttt{dev-server-4g} (chạy Zeek loại trừ cổng \texttt{8585}):}
+    \begin{quote}\small\ttfamily
+    cd /home/devadmin/projects/security20261 \&\& ./scripts/start\_zeek.sh
+    \end{quote}
+    \item \textbf{Terminal 2 trên \texttt{dev-server-4g} (chạy máy chủ HTML nội bộ cổng \texttt{8585}):}
+    \begin{quote}\small\ttfamily
+    .venv-mlp/bin/python -m sentinelnet serve --host 127.0.0.1 --port 8585 --conn-log runtime/zeek/conn.log
+    \end{quote}
+    \item \textbf{Trên máy cá nhân (mở đường hầm SSH và xem tại \texttt{http://127.0.0.1:8585/}):}
+    \begin{quote}\small\ttfamily
+    ssh -N -L 8585:127.0.0.1:8585 dev-server-4g
+    \end{quote}
+\end{enumerate}
+
+\section{Kết quả thực nghiệm thu mẫu trực tiếp trên \texttt{tailscale0}}
+
+Trong phiên kiểm thử trực tiếp, công cụ \texttt{app/upload\_probe.py} được chạy tại \texttt{http://100.111.201.103:8503/} và máy khách \texttt{100.86.230.106} thực hiện gửi nhiều tệp thử có kích thước từ vài trăm KB tới hơn 1 MB. Hệ thống Zeek đã ghi nhận tổng cộng \textbf{38 bản ghi hợp lệ} vào \texttt{runtime/zeek/conn.log} với \textbf{0 dòng lỗi} và \textbf{0 bản ghi chạm cổng HTML \texttt{8585}} (xác nhận cơ chế cách ly cổng hoạt động chính xác 100\%).
+
+Hình~\ref{fig:live-results} thống kê phân bố kết quả phân loại của MLP v4 và số cảnh báo từ hai nhánh trên 38 kết nối thực tế; Bảng~\ref{tab:live-samples} trích dẫn 6 bản ghi tiêu biểu thu được từ lệnh \texttt{python -m sentinelnet inspect runtime/zeek/conn.log --exclude-port 8585}.
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=18pt,
+    width=\linewidth,
+    height=5.4cm,
+    title={\small Phân bố lớp MLP v4 (38 luồng live)},
+    ylabel={Số kết nối},
+    symbolic x coords={DoS,Exploits,Fuzzers,Normal,Port 8585},
+    xtick=data,
+    x tick label style={rotate=22,anchor=east,font=\scriptsize},
+    ymin=0, ymax=42,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\scriptsize\bfseries},
+]
+\addplot[fill=red!55!white,draw=red!75!black] coordinates {
+    (DoS,35) (Exploits,1) (Fuzzers,1) (Normal,1) (Port 8585,0)
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=20pt,
+    width=\linewidth,
+    height=5.4cm,
+    title={\small So sánh nguồn phát cảnh báo},
+    ylabel={Số kết nối},
+    symbolic x coords={Tổng luồng,Cảnh báo AI,Cảnh báo Luật,Bình thường},
+    xtick=data,
+    x tick label style={rotate=22,anchor=east,font=\scriptsize},
+    ymin=0, ymax=44,
+    ymajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\scriptsize\bfseries},
+]
+\addplot[fill=blue!55!white,draw=blue!75!black] coordinates {
+    (Tổng luồng,38) (Cảnh báo AI,37) (Cảnh báo Luật,19) (Bình thường,1)
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Thống kê kết quả phân tích trực tiếp trên 38 kết nối thu được từ \texttt{runtime/zeek/conn.log} trong phiên kiểm thử gửi tệp cổng \texttt{8503}.}
+\label{fig:live-results}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Trích mẫu kết nối thực tế từ \texttt{runtime/zeek/conn.log} được chấm điểm bởi MLP v4}
+\label{tab:live-samples}
+\begin{tabularx}{\linewidth}{@{}lcccrrc@{}}
+\toprule
+\textbf{Nguồn} & \textbf{Đích} & \textbf{Proto/Srv} & \textbf{State} & \textbf{Lớp MLP v4} & \textbf{Tin cậy} & \textbf{Cảnh báo} \\
+\midrule
+\texttt{100.86.230.106:59169} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{Exploits} & 41,6\% & Có \\
+\texttt{100.86.230.106:57140} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{DoS} & 38,4\% & Có \\
+\texttt{100.86.230.106:63073} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{DoS} & 38,4\% & Có \\
+\texttt{100.86.230.106:59780} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{DoS} & 41,8\% & Có \\
+\texttt{100.86.230.106:58902} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{DoS} & 39,3\% & Có \\
+\texttt{100.86.230.106:52312} & \texttt{100.111.201.103:8503} & \texttt{tcp/http} & \texttt{SH} & \texttt{DoS} & 39,9\% & Có \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\reportimage[width=0.95\linewidth,height=0.45\textheight,keepaspectratio]{dashboard_live.png}
+\caption{Ảnh chụp giao diện HTML trực tiếp SentinelNet tại \texttt{http://127.0.0.1:8585/} qua đường hầm SSH (bổ sung tệp \texttt{figures/dashboard\_live.png} trên Overleaf).}
+\label{fig:dashboard}
+\end{figure}
+
+\section{Phân tích nguyên nhân lỗi thực tế trong quá trình triển khai}
+
+Quá trình chạy trực tiếp trên mạng thật bộc lộ hai hiện tượng kỹ thuật rất có giá trị thực tiễn mà thực nghiệm ngoại tuyến trên PCAP giả lập không bao giờ gặp phải:
+
+\begin{enumerate}
+    \item \textbf{Hiện tượng lệch giao diện giữa LAN SSH và Tailscale:} Khi người dùng SSH từ máy Windows qua LAN (\texttt{192.168.1.62 $\to$ 192.168.1.226}) nhưng Zeek lắng nghe trên \texttt{tailscale0}, bộ lọc tự động ban đầu ghép IP LAN vào \texttt{tailscale0} khiến Zeek không ghi được bản ghi nào. Nhóm đã bổ sung hàm \texttt{interface\_has\_ip()} kiểm tra giao diện thực tế, giúp hệ thống tự chuyển về bộ lọc \texttt{not port 8585} ngay khi phát hiện khác giao diện.
+    \item \textbf{Ảnh hưởng của TCP Checksum Offloading trên giao diện ảo \texttt{tailscale0}:} Quan sát Bảng~\ref{tab:live-samples} cho thấy 37/38 kết nối HTTP gửi tệp hợp lệ bị Zeek ghi nhận trạng thái \texttt{SH} (thay vì \texttt{SF}) với số gói chiều về gần bằng 0--1 gói. Nguyên nhân là nhân Linux áp dụng \textit{TCP checksum offloading} trên giao diện TUN \texttt{tailscale0}, khiến Zeek loại bỏ các gói chiều đi do checksum chưa hoàn thiện ở tầng bắt gói. Hệ quả kéo theo hai hiệu ứng dây chuyền:
+    \begin{itemize}
+        \item Vì \texttt{SH} nằm trong danh sách \texttt{failure\_states} của \texttt{configs/rules.json}, sau kết nối thứ 10 (\texttt{min\_samples = 10}), luật \texttt{HIGH\_FAILURE\_RATE} bị kích hoạt trên 19 kết nối tiếp theo.
+        \item Về phía AI, tổ hợp đặc trưng bất đối xứng (nhiều gói gửi đi, gần như 0 byte trả về, trạng thái \texttt{CON} thay vì \texttt{FIN}) tương đồng với mẫu lưu lượng tấn công một chiều trong UNSW-NB15, khiến MLP v4 xếp 35/38 kết nối vào lớp \texttt{DoS} với độ tin cậy trung bình thấp (38\%--42\%).
+    \end{itemize}
+    Giải pháp kỹ thuật cho triển khai thực tế trên Linux TUN là chạy Zeek kèm cờ \texttt{-C} (\texttt{--no-checksums}) để Zeek thu nhận đủ cả hai chiều gói tin và ghi đúng trạng thái \texttt{SF}.
+\end{enumerate}
+
+\section{Kết quả kiểm thử tự động toàn dự án}
+
+Toàn bộ các thành phần cốt lõi của luồng mới đều có kiểm thử đơn vị và kiểm thử tích hợp tự động bằng \texttt{unittest} chạy trên môi trường \texttt{.venv-mlp}. Chạy lệnh \texttt{.venv-mlp/bin/python -m unittest discover -s tests -v} cho kết quả \textbf{19/19 ca kiểm thử đạt (OK) trong 1,080 giây} (Bảng~\ref{tab:tests} và Hình~\ref{fig:test-dist}).
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Tổng hợp kết quả kiểm thử tự động 5 module của SentinelNet}
+\label{tab:tests}
+\begin{tabularx}{\linewidth}{@{}lcYc@{}}
+\toprule
+\textbf{Tệp kiểm thử} & \textbf{Số ca} & \textbf{Phạm vi xác minh} & \textbf{Kết quả} \\
+\midrule
+\texttt{tests/test\_zeek\_log.py} & 3 & Đồng nhất hóa đọc JSON và TSV, đếm và cô lập 10 dạng dòng hỏng, xác thực 4 trường mở rộng (\texttt{orig\_ip\_bytes}, \texttt{resp\_ip\_bytes}, \texttt{missed\_bytes}, \texttt{history}). & 3/3 Đạt \\
+\texttt{tests/test\_rule\_engine.py} & 10 & Kiểm tra cấu hình hợp lệ/lỗi, hết hạn cửa sổ 60s, cô lập theo IP nguồn, ngưỡng \texttt{min\_samples} và thứ tự sắp xếp theo \texttt{(ts, uid)}. & 10/10 Đạt \\
+\texttt{tests/test\_mlp\_v4.py} & 2 & Xác minh trích xuất đúng 39 cột \texttt{no\_ttl} (không chứa TTL), nạp trọng số thật \texttt{artifacts/mlp\_v4/} và tổng xác suất 10 lớp bằng 1. & 2/2 Đạt \\
+\texttt{tests/test\_live\_monitor.py} & 3 & Sinh bộ lọc BPF \texttt{not port 8585}, tách \texttt{\$SSH\_CONNECTION}, đọc tăng dần \texttt{conn.log} và bỏ qua bản ghi chạm cổng UI \texttt{8585}. & 3/3 Đạt \\
+\texttt{tests/test\_web\_server.py} & 1 & Khởi chạy \texttt{DashboardServer} thực tế, kiểm tra HTTP 200 của \texttt{/} (HTML) và \texttt{/api/live} (JSON). & 1/1 Đạt \\
+\midrule
+\textbf{Tổng cộng} & \textbf{19} & Thời gian chạy toàn bộ: \textbf{1,080 giây} & \textbf{19/19 Đạt} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    bar width=14pt,
+    width=0.88\linewidth,
+    height=4.8cm,
+    xlabel={Số ca kiểm thử đạt (OK)},
+    symbolic y coords={test\_web\_server,test\_mlp\_v4,test\_live\_monitor,test\_zeek\_log,test\_rule\_engine},
+    ytick=data,
+    yticklabel style={font=\footnotesize\ttfamily},
+    xmin=0, xmax=12,
+    xmajorgrids=true,
+    grid style=dashed,
+    nodes near coords,
+    every node near coord/.append style={font=\footnotesize\bfseries},
+]
+\addplot[fill=green!55!black,draw=green!35!black] coordinates {
+    (1,test\_web\_server)
+    (2,test\_mlp\_v4)
+    (3,test\_live\_monitor)
+    (3,test\_zeek\_log)
+    (10,test\_rule\_engine)
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Phân bố 19 ca kiểm thử tự động đạt 100\% theo từng tệp kiểm thử trong \texttt{tests/}.}
+\label{fig:test-dist}
+\end{figure}
+
+% ==========================================
+% CHƯƠNG 6
+% ==========================================
+
+\chapter{Kết luận và hướng phát triển}
+\label{chap:conclusion}
+
+\section{Tổng kết các kết quả đạt được}
+
+Nhóm 30 đã hoàn thành mục tiêu của Đề tài 13, xây dựng thành công hệ thống phát hiện xâm nhập mạng trực tiếp \textbf{SentinelNet} với luồng xử lý thống nhất và gọn sạch:
+\begin{enumerate}
+    \item \textbf{Tích hợp trọng số AI MLP v4 (\texttt{no\_ttl}) từ \texttt{ML\_20261}:} Tái lập và đóng gói thành công mô hình \texttt{TabularMLP(150, 256, 128, 64, 10)} kèm bộ tiền xử lý \texttt{QuantileTransformer} cho đúng 39 đặc trưng không phụ thuộc TTL và hiệu chỉnh hậu nghiệm \textit{Post-hoc Logit Adjustment} ($\tau = 0{,}45$, nâng Grouped Validation Macro-F1 từ \texttt{0,5190} lên \texttt{0,5678}).
+    \item \textbf{Chuẩn hóa luồng quét trực tiếp Zeek qua SSH trên \texttt{dev-server-4g}:} Tự động ánh xạ nhật ký JSON \texttt{conn.log} sang 39 đặc trưng UNSW-NB15 kèm bộ đếm cửa sổ trượt 100 kết nối \texttt{ct\_*} và chấm điểm song song với 3 luật hành vi cửa sổ 60 giây.
+    \item \textbf{Cách ly hoàn toàn cổng hiển thị HTML (\texttt{8585}):} Hiển thị giao diện giám sát trực tiếp qua đường hầm SSH (\texttt{127.0.0.1:8585}), loại trừ cổng này khỏi Zeek ở cả tầng BPF lẫn tầng đọc log (xác nhận 0 bản ghi lọt trong thực nghiệm trực tiếp).
+    \item \textbf{Loại bỏ triệt để luồng cũ và kiểm chứng đầy đủ:} Xóa toàn bộ mã nguồn ngoại tuyến/Streamlit/IoT-23 cũ, đạt \textbf{19/19 ca kiểm thử tự động} và kiểm chứng thành công trên lưu lượng thật tại \texttt{tailscale0}.
+\end{enumerate}
+
+\section{Hạn chế hiện tại và hướng phát triển}
+
+Bên cạnh các kết quả đạt được, hệ thống vẫn còn một số giới hạn kỹ thuật cần tiếp tục hoàn thiện ở các phiên bản tiếp theo:
+\begin{itemize}
+    \item \textbf{Bổ sung kịch bản Zeek trích xuất sâu tầng TCP và ứng dụng:} Hiện 11 trường TCP/jitter (\texttt{sjit}, \texttt{djit}, \texttt{swin}, \texttt{tcprtt}, \texttt{synack}, \texttt{ackdat}, \dots) chưa có trong \texttt{conn.log} mặc định nên phải dựa vào trung vị của \texttt{SimpleImputer}. Hướng mở rộng là viết kịch bản Zeek tùy biến kết hợp \texttt{http.log}, \texttt{ftp.log} và đo RTT trực tiếp từ bắt tay TCP.
+    \item \textbf{Khắc phục checksum offload và hiệu chỉnh miền dữ liệu:} Bổ sung tùy chọn cờ \texttt{-C} khi chạy Zeek trên giao diện ảo Linux/Tailscale để ghi nhận chuẩn trạng thái \texttt{SF} hai chiều; đồng thời thu thập thêm dữ liệu lưu lượng nền từ mạng thật để hiệu chỉnh ngưỡng tin cậy hoặc tinh chỉnh nhẹ (\textit{fine-tuning}) mô hình MLP v4 nhằm giảm cảnh báo sai (\textit{false positive}).
+    \item \textbf{Mở rộng từ phát hiện thụ động (IDS) sang ngăn chặn chủ động (IPS):} Tích hợp cơ chế lưu trữ lịch sử cảnh báo vào cơ sở dữ liệu (SQLite/PostgreSQL), gửi thông báo tức thời (Telegram/Webhook) và gợi ý hoặc tự động kích hoạt luật tường lửa \texttt{nftables}/\texttt{iptables} đối với các IP nguồn có độ tin cậy tấn công cao.
 \end{itemize}
 
 % ==========================================
 % TÀI LIỆU THAM KHẢO
 % ==========================================
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{10}
 \addcontentsline{toc}{chapter}{Tài liệu tham khảo}
 
 \bibitem{Paxson1999Bro}
@@ -680,6 +1257,17 @@ V. Paxson,
 \newblock ``Bro: A System for Detecting Network Intruders in Real-Time,''
 \newblock \textit{Computer Networks}, vol. 31, no. 23--24, pp. 2435--2463, 1999.
 \newblock doi: \url{https://doi.org/10.1016/S1389-1286(99)00112-7}.
+
+\bibitem{SommerPaxson2010}
+R. Sommer and V. Paxson,
+\newblock ``Outside the Closed World: On Using Machine Learning for Network Intrusion Detection,''
+\newblock in \textit{2010 IEEE Symposium on Security and Privacy}, 2010, pp. 305--316.
+\newblock doi: \url{https://doi.org/10.1109/SP.2010.25}.
+
+\bibitem{ScarfoneMell2007NIST}
+K. Scarfone and P. Mell,
+\newblock ``Guide to Intrusion Detection and Prevention Systems (IDPS),''
+\newblock \textit{NIST Special Publication 800-94}, National Institute of Standards and Technology, 2007.
 
 \bibitem{MoustafaSlay2015}
 N. Moustafa and J. Slay,
@@ -692,6 +1280,11 @@ N. Moustafa and J. Slay,
 \newblock ``The Evaluation of Network Anomaly Detection Systems: Statistical Analysis of the UNSW-NB15 Data Set and the Comparison with the KDD99 Data Set,''
 \newblock \textit{Information Security Journal: A Global Perspective}, vol. 25, no. 1--3, pp. 18--31, 2016.
 \newblock doi: \url{https://doi.org/10.1080/19393555.2015.1125974}.
+
+\bibitem{UNSWNB15Official}
+UNSW Research,
+\newblock ``The UNSW-NB15 Dataset,''
+\newblock [Trực tuyến]. Có tại: \url{https://research.unsw.edu.au/projects/unsw-nb15-dataset}.
 
 \bibitem{Menon2021LogitAdjustment}
 A. K. Menon, S. Jayasumana, A. S. Rawat, H. Jain, A. Veit, and S. Kumar,
