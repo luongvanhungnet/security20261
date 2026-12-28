@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelNet · Zeek Live + MLP v4 (SSH)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b131b;
+      --surface: #13202c;
+      --surface-alt: #192938;
+      --border: #2a4052;
+      --text: #e8f1f5;
+      --muted: #9db4c0;
+      --accent: #6ce5c4;
+      --danger: #ff6b6b;
+      --warn: #ffd166;
+      --ok: #52d198;
+      font: 15px/1.5 system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .container { max-width: 1380px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2.5rem); }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: baseline; gap: .75rem; }
+    .brand h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
+    .pill {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .25rem .7rem; border-radius: 999px; font-size: .85rem; font-weight: 600;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.active { color: var(--ok); border-color: rgba(82, 209, 152, .4); }
+    .pill.waiting { color: var(--warn); border-color: rgba(255, 209, 102, .4); }
+    .pill.error { color: var(--danger); border-color: rgba(255, 107, 107, .4); }
+    .cards {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem; margin-top: 1.25rem;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: .75rem;
+      padding: 1rem 1.2rem;
+    }
+    .card .label { font-size: .82rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .card .value { font-size: 1.8rem; font-weight: 700; margin-top: .25rem; }
+    .card .sub { font-size: .82rem; color: var(--muted); margin-top: .2rem; }
+    .card.alert .value { color: var(--danger); }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: .75rem;
+      padding: 1rem 1.2rem; margin-top: 1.25rem;
+    }
+    .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+    .cmd-label { font-size: .82rem; color: var(--muted); margin-bottom: .35rem; }
+    code.cmd {
+      display: block; padding: .6rem .75rem; border-radius: .5rem;
+      background: #081017; border: 1px solid var(--border); color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .84rem;
+      overflow-x: auto; white-space: nowrap;
+    }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .75rem; margin-bottom: .85rem;
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    input[type="search"] {
+      padding: .45rem .75rem; border-radius: .45rem; border: 1px solid var(--border);
+      background: #081017; color: var(--text); min-width: 240px; font: inherit;
+    }
+    label.toggle { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; color: var(--muted); cursor: pointer; }
+    .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+    .chip {
+      padding: .2rem .6rem; border-radius: 999px; font-size: .82rem;
+      background: var(--surface-alt); border: 1px solid var(--border);
+    }
+    .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: .6rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: .58rem .75rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { position: sticky; top: 0; background: var(--surface-alt); color: var(--muted); font-weight: 600; z-index: 1; }
+    tr.is-alert { background: rgba(255, 107, 107, .09); }
+    .badge {
+      display: inline-block; padding: .15rem .5rem; border-radius: .35rem; font-size: .8rem; font-weight: 600;
+    }
+    .badge.ok { background: rgba(82, 209, 152, .16); color: var(--ok); }
+    .badge.danger { background: rgba(255, 107, 107, .2); color: var(--danger); }
+    details summary { cursor: pointer; color: var(--accent); font-size: .84rem; }
+    details ul { margin: .35rem 0 0; padding-left: 1.1rem; font-size: .82rem; color: var(--muted); }
+    .empty { text-align: center; padding: 2.5rem 1rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>SentinelNet Live IDS</h1>
+        <span id="model-badge" class="pill">MLP v4</span>
+      </div>
+      <div class="controls">
+        <span id="port-badge" class="pill">Port UI loại trừ khỏi Zeek</span>
+        <span id="status-badge" class="pill waiting">Đang kết nối…</span>
+      </div>
+    </header>
+
+    <section class="cards">
+      <div class="card">
+        <div class="label">Kết nối Zeek đang theo dõi</div>
+        <div id="kpi-total" class="value">0</div>
+        <div id="kpi-sub" class="sub">Chưa có bản ghi</div>
+      </div>
+      <div class="card alert">
+        <div class="label">Cảnh báo tổng hợp</div>
+        <div id="kpi-alerts" class="value">0</div>
+        <div id="kpi-alert-sub" class="sub">MLP v4: 0 · Luật Zeek: 0</div>
+      </div>
+      <div class="card">
+        <div class="label">Bỏ qua port HTML</div>
+        <div id="kpi-ignored" class="value">0</div>
+        <div id="kpi-ignored-sub" class="sub">Không tính cho Zeek</div>
+      </div>
+      <div class="card">
+        <div class="label">Phân bố lớp MLP v4</div>
+        <div id="class-chips" class="chips"><span class="chip">Chưa có dữ liệu</span></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="setup-grid">
+        <div>
+          <div class="cmd-label">1. Quét Zeek trực tiếp trên <strong id="ssh-host-label">dev-server-4g</strong> (loại trừ port hiển thị HTML):</div>
+          <code id="zeek-cmd" class="cmd">Đang tải…</code>
+        </div>
+        <div>
+          <div class="cmd-label">2. Mở đường hầm SSH hiển thị trang HTML trên máy cá nhân:</div>
+          <code id="ssh-cmd" class="cmd">Đang tải…</code>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <strong>Luồng kết nối trực tiếp từ Zeek (<span id="log-path">conn.log</span>)</strong>
+        <div class="controls">
+          <input id="search" type="search" placeholder="Lọc theo IP, cổng, lớp MLP, dịch vụ…">
+          <label class="toggle"><input id="alerts-only" type="checkbox"> Chỉ hiện cảnh báo</label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Nguồn</th>
+              <th>Đích</th>
+              <th>Proto / Dịch vụ</th>
+              <th>Trạng thái</th>
+              <th>Gói / Byte</th>
+              <th>Lớp MLP v4</th>
+              <th>Độ tin cậy</th>
+              <th>10 lớp</th>
+              <th>Luật Zeek</th>
+              <th>Cảnh báo</th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr><td colspan="11" class="empty">Đang chờ dữ liệu từ Zeek…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const el = id => document.getElementById(id);
+    const pct = v => (v * 100).toFixed(1) + '%';
+    const fmtNum = v => v == null ? '—' : Number(v).toLocaleString('vi-VN');
+    const openDetails = new Set();
+    let latestData = null;
+    let lastRenderKey = null;
+
+    function explainRules(matches) {
+      if (!matches || !matches.length) return '—';
+      return matches.map(m => `${m.rule_id} (${typeof m.value === 'number' && !Number.isInteger(m.value) ? m.value.toFixed(2) : m.value} ≥ ${m.threshold})`).join(', ');
+    }
+
+    function renderTable() {
+      if (!latestData) return;
+      const query = el('search').value.trim().toLowerCase();
+      const alertsOnly = el('alerts-only').checked;
+      const filtered = latestData.connections.filter(row => {
+        if (alertsOnly && !row.alert) return false;
+        if (!query) return true;
+        const hay = `${row.orig_h}:${row.orig_p} ${row.resp_h}:${row.resp_p} ${row.proto} ${row.service} ${row.conn_state} ${row.ml_class}`.toLowerCase();
+        return hay.includes(query);
+      });
+
+      const tbody = el('rows');
+      if (!filtered.length) {
+        const msg = latestData.status === 'waiting_file'
+          ? `Đang chờ Zeek tạo tệp ${latestData.capture.conn_log}…`
+          : (latestData.connections.length ? 'Không có kết nối nào khớp bộ lọc.' : 'Đang chờ bản ghi kết nối đầu tiên từ Zeek…');
+        tbody.innerHTML = `<tr><td colspan="11" class="empty">${msg}</td></tr>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const row of filtered) {
+        const tr = document.createElement('tr');
+        if (row.alert) tr.className = 'is-alert';
+
+        const addCell = text => { const td = tr.insertCell(); td.textContent = text; return td; };
+        addCell(new Date(row.ts * 1000).toLocaleTimeString('vi-VN'));
+        addCell(`${row.orig_h}:${row.orig_p}`);
+        addCell(`${row.resp_h}:${row.resp_p}`);
+        addCell(`${row.proto} / ${row.service}`);
+        addCell(row.conn_state);
+        addCell(`${fmtNum(row.orig_pkts)}/${fmtNum(row.resp_pkts)} pkt · ${fmtNum(row.orig_bytes)}/${fmtNum(row.resp_bytes)} B`);
+
+        const clsCell = tr.insertCell();
+        const clsBadge = document.createElement('span');
+        clsBadge.className = 'badge ' + (row.ml_alert ? 'danger' : 'ok');
+        clsBadge.textContent = row.ml_class;
+        clsCell.append(clsBadge);
+
+        addCell(pct(row.confidence));
+
+        const probCell = tr.insertCell();
+        const details = document.createElement('details');
+        if (openDetails.has(row.uid)) details.open = true;
+        details.addEventListener('toggle', () => {
+          if (details.open) openDetails.add(row.uid);
+          else openDetails.delete(row.uid);
+        });
+        const summary = document.createElement('summary');
+        summary.textContent = 'Xem';
+        const list = document.createElement('ul');
+        for (const [name, prob] of Object.entries(row.probabilities).sort((a, b) => b[1] - a[1])) {
+          const li = document.createElement('li');
+          li.textContent = `${name}: ${pct(prob)}`;
+          list.append(li);
+        }
+        details.append(summary, list);
+        probCell.append(details);
+
+        addCell(explainRules(row.matched_rules));
+
+        const alertCell = tr.insertCell();
+        const alertBadge = document.createElement('span');
+        alertBadge.className = 'badge ' + (row.alert ? 'danger' : 'ok');
+        alertBadge.textContent = row.alert ? 'Cảnh báo' : 'Bình thường';
+        alertCell.append(alertBadge);
+
+        frag.append(tr);
+      }
+      tbody.replaceChildren(frag);
+    }
+
+    function render(data) {
+      latestData = data;
+      el('model-badge').textContent = `${data.model.experiment} · τ=${data.model.tau.toFixed(3)}`;
+      el('port-badge').textContent = `Port HTML :${data.capture.ui_port} (loại trừ khỏi Zeek)`;
+      el('ssh-host-label').textContent = data.capture.ssh_host;
+      el('zeek-cmd').textContent = data.capture.zeek_command;
+      el('ssh-cmd').textContent = data.capture.ssh_tunnel_command;
+      el('log-path').textContent = data.capture.conn_log;
+
+      const statusEl = el('status-badge');
+      if (data.status === 'active') {
+        statusEl.className = 'pill active';
+        statusEl.textContent = `Đang quét · ${new Date(data.updated_at * 1000).toLocaleTimeString('vi-VN')}`;
+      } else if (data.status === 'error') {
+        statusEl.className = 'pill error';
+        statusEl.textContent = `Lỗi đọc log: ${data.error}`;
+      } else {
+        statusEl.className = 'pill waiting';
+        statusEl.textContent = data.status === 'waiting_file' ? 'Chờ Zeek tạo conn.log' : 'Chờ bản ghi đầu tiên';
+      }
+
+      el('kpi-total').textContent = fmtNum(data.summary.total_connections);
+      el('kpi-sub').textContent = `Giao diện ${data.capture.interface} · loại bỏ dòng lỗi: ${fmtNum(data.summary.rejected_lines)}`;
+      el('kpi-alerts').textContent = fmtNum(data.summary.total_alerts);
+      el('kpi-alert-sub').textContent = `MLP v4: ${fmtNum(data.summary.ml_alerts)} · Luật Zeek: ${fmtNum(data.summary.rule_alerts)}`;
+      el('kpi-ignored').textContent = fmtNum(data.summary.ignored_ui_port);
+      el('kpi-ignored-sub').textContent = `BPF: ${data.capture.bpf_filter}`;
+
+      const entries = Object.entries(data.summary.class_counts);
+      if (entries.length) {
+        el('class-chips').replaceChildren(...entries.map(([name, count]) => {
+          const span = document.createElement('span');
+          span.className = 'chip';
+          span.textContent = `${name}: ${count}`;
+          return span;
+        }));
+      } else {
+        el('class-chips').innerHTML = '<span class="chip">Chưa có dữ liệu</span>';
+      }
+
+      const renderKey = `${data.status}|${data.updated_at}|${data.summary.total_connections}`;
+      if (renderKey !== lastRenderKey) {
+        lastRenderKey = renderKey;
+        renderTable();
+      }
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch('/api/live', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        render(await res.json());
+      } catch (err) {
+        const statusEl = el('status-badge');
+        statusEl.className = 'pill error';
+        statusEl.textContent = `Mất kết nối server: ${err.message}`;
+      } finally {
+        setTimeout(poll, 2000);
+      }
+    }
+
+    el('search').addEventListener('input', renderTable);
+    el('alerts-only').addEventListener('change', renderTable);
+    poll();
+  </script>
+</body>
+</html>

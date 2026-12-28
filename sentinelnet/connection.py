@@ -23,6 +23,10 @@ class Connection:
     orig_pkts: int | None
     resp_pkts: int | None
     conn_state: str | None
+    orig_ip_bytes: int | None = None
+    resp_ip_bytes: int | None = None
+    missed_bytes: int | None = None
+    history: str | None = None
 
     @classmethod
     def from_zeek(cls, row: Mapping[str, object], capture_id: str) -> "Connection":
@@ -56,6 +60,10 @@ class Connection:
             orig_pkts=_optional_count(row.get("orig_pkts"), "orig_pkts"),
             resp_pkts=_optional_count(row.get("resp_pkts"), "resp_pkts"),
             conn_state=_optional_text(row.get("conn_state"), "conn_state"),
+            orig_ip_bytes=_optional_count(row.get("orig_ip_bytes"), "orig_ip_bytes"),
+            resp_ip_bytes=_optional_count(row.get("resp_ip_bytes"), "resp_ip_bytes"),
+            missed_bytes=_optional_count(row.get("missed_bytes"), "missed_bytes"),
+            history=_optional_text(row.get("history"), "history"),
         )
 
 

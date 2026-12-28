@@ -57,6 +57,10 @@ class NormalizeLogTest(unittest.TestCase):
             "orig_pkts": 4,
             "resp_pkts": 2,
             "conn_state": "SF",
+            "orig_ip_bytes": None,
+            "resp_ip_bytes": None,
+            "missed_bytes": None,
+            "history": None,
         }])
 
     def test_invalid_json_rows_are_counted_and_later_rows_survive(self):
